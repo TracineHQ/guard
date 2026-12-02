@@ -552,6 +552,28 @@ def test_test_routes_credential_check_for_tar_create() -> None:
     )
 
 
+def test_test_labels_the_hook_the_plugin_does_not_wire() -> None:
+    """``credential_check`` still runs in ``guard test`` but is labeled as not wired."""
+    from guard.cli import cmd_test
+
+    payload, _ = cmd_test(["tar --create -f /tmp/x.tar ~/.aws/credentials"])
+    wired = {r["hook_id"]: r["wired_by_plugin"] for r in payload["commands"][0]["results"]}
+    assert wired.pop("guard.credential_check") is False
+    assert wired
+    assert all(wired.values()), wired
+
+
+def test_test_text_marks_the_hook_the_plugin_does_not_wire() -> None:
+    """The terminal output marks ``credential_check`` too, not just the JSON."""
+    from guard.cli import cmd_test
+
+    _, pretty = cmd_test(["tar --create -f /tmp/x.tar ~/.aws/credentials"])
+    lines = pretty.splitlines()
+    marked = [line for line in lines if "(not wired by the plugin)" in line]
+    assert len(marked) == 1, pretty
+    assert "guard.credential_check" in marked[0]
+
+
 # === guard diff ===
 
 

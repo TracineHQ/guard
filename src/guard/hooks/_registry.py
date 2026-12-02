@@ -86,12 +86,17 @@ class HookSpec:
             bash matcher at once, which is rarely what users want), and
             hooks that don't currently consult the allowlist at all
             (``agent_output_guard``, ``subagent_scope``).
+        wired_by_plugin: True when the plugin's ``hooks/hooks.json`` runs the
+            hook. False for a hook that still ships and can be wired by hand
+            in ``settings.json``, so ``guard test`` can say a plugin install
+            never runs it.
     """
 
     id: str
     surfaces: frozenset[str]
     decide: HookDecide
     supports_disable_hook: bool = False
+    wired_by_plugin: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +219,8 @@ REGISTERED_HOOKS: tuple[HookSpec, ...] = (
         surfaces=frozenset({SURFACE_BASH, SURFACE_WRITE, SURFACE_EDIT, SURFACE_READ}),
         decide=_credential_check_decide,
         supports_disable_hook=True,
+        # Off by default in 2.0.0 while it is rebuilt (docs/rules-design.md).
+        wired_by_plugin=False,
     ),
     HookSpec(
         id="guard.protected_files",
