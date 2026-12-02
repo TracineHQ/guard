@@ -1,6 +1,8 @@
 # Hooks reference
 
-Guard ships seven PreToolUse hooks plus one PermissionRequest hook. Each
+Guard ships seven PreToolUse hooks plus one PermissionRequest hook. The
+plugin's `hooks/hooks.json` wires six of the PreToolUse hooks;
+`credential_check` ships in 2.0.0 but is not wired. Each wired hook
 runs as a short Python subprocess that reads a JSON payload on stdin and
 emits a permission decision (or, for the PermissionRequest hook, an
 observation-only audit record) plus a JSONL record. This page documents
@@ -23,6 +25,9 @@ permission step, auto mode's classifier included. The payload's
 `permission_mode` is logged and never changes a decision. A rule turned off
 with `guard allowlist disable-rule` is skipped the same way in every mode.
 
+A deny exits 2 with the JSON decision on stdout and the same reason on
+stderr, as one line. No decision exits 0 with nothing on stdout.
+
 ---
 
 ## bash_command_validator
@@ -36,9 +41,9 @@ Validates the `command` string in `Bash` tool input. A segment no rule
 matches gets no decision. The validator:
 
 - Strips leading `#` comment lines.
-- Splits on `|`, `&&`, `||`, `;`, and newlines -- quote- and
+- Splits on `|`, `|&`, `&&`, `||`, `&`, `;`, and newlines -- quote- and
   substitution-aware, so operators inside `$(...)`, backticks, and quoted
-  literals do not split. `>|` is a redirect, not a pipe.
+  literals do not split. `>|`, `>&`, `<&` and `&>` are redirects, not operators.
 - Peels wrappers before matching, options included: `env -i` / `-u NAME` /
   `-C DIR` / `--`, `bash -o pipefail -c`, `ssh host --`, so the wrapped
   command meets its own rule.
@@ -54,7 +59,7 @@ matches gets no decision. The validator:
 - Denies destructive commands (`rm -rf` of a root, `dd`, `mkfs`, fork
   bombs), force pushes, pipe-to-shell (`curl ... | sh`), inline programs it
   can't read (`python3 -c "$CODE"`, `node -e "$(cat x.js)"`, a program piped
-  in), credential leaks (`gh auth token`), and high-entropy secret values.
+  in), and `bash.credential_leak` (partial; see [What it doesn't do](../README.md#what-it-doesnt-do)).
 - Leaves a literal inline program (`python3 -c 'print(1)'`), a script and a
   module run (`uv run python tools/dev.py`, `python -m pytest`) to Claude
   Code's own permission step.
@@ -122,12 +127,14 @@ git -C: 'log --output' writes a file or execs and is blocked
 
 ## credential_check
 
-- **Matcher:** `Edit | Write | Bash | Read | Glob | Grep | MultiEdit | NotebookEdit | WebFetch`
+- **Matcher:** none. The plugin does not wire it in 2.0.0. To run it by
+  hand, wire `run-hook credential_check` in `settings.json` with the 1.5.0
+  matcher, `Edit | Write | Bash | Read | Glob | Grep | MultiEdit | NotebookEdit | WebFetch`.
 - **Source:** `src/guard/hooks/credential_check.py`
 
 ### What it checks
 
-Denies any tool call that touches a known credential file.
+When enabled, denies tool calls whose input names a credential file path such as `~/.aws/credentials`. Off by default in 2.0.0 because it mostly misfired (see `docs/rules-design.md`).
 A universal path scanner (`decide()`) extracts every path-like token in
 `tool_input` regardless of `tool_name` and checks it against the credential
 matchers; `Bash` additionally gets copy-source and variable-indirection

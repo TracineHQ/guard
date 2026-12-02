@@ -127,7 +127,7 @@ config` when nothing else does.
 | `bash.sensitive_write` | writes to `~/.ssh`, shell rc files, `/etc` or launch agents |
 | `guard.git_c_validator` | `git -c core.hooksPath` / `core.attributesFile` overrides; `git -C` read verbs coerced into exec or a file write, `fetch --upload-pack` / `--exec` / `ext::` |
 | `guard.protected_files` | guard's own install, its allowlist and your protected list |
-| `guard.credential_check` | credential material in a tool input |
+| `guard.credential_check` | credential material in a tool input (off by default in 2.0.0: the plugin does not wire it) |
 | `guard.commit_message_validator` | AI attribution in a commit message |
 | `guard.subagent_scope` | edits outside a declared subagent scope |
 | `guard.agent_output_guard` | reads of subagent transcripts (background output passes) |

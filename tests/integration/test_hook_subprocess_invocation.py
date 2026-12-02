@@ -96,7 +96,13 @@ def _collect_hook_invocations() -> list[tuple[str, str, dict[str, Any]]]:
     return out
 
 
-_INVOCATIONS = _collect_hook_invocations()
+# Hooks the plugin no longer wires but a settings.json can still wire by hand
+# (``python3 <root>/bin/run-hook <name>``). Their wrapper run stays covered.
+_HAND_WIRED: list[tuple[str, str, dict[str, Any]]] = [
+    ("PreToolUse", "credential_check", _BASH_PAYLOAD),
+]
+
+_INVOCATIONS = _collect_hook_invocations() + _HAND_WIRED
 
 
 def _clean_env() -> dict[str, str]:

@@ -34,7 +34,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from guard._utils import GUARD_HOME, log_decision, read_permission_mode, sanitize_for_stderr
+from guard._utils import (
+    GUARD_HOME,
+    log_decision,
+    read_permission_mode,
+    sanitize_for_stderr,
+    write_deny_reason_to_stderr,
+)
 
 Mode = Literal["enforce", "shadow", "off"]
 _VALID_MODES: frozenset[str] = frozenset(("enforce", "shadow", "off"))
@@ -290,6 +296,7 @@ def apply_decision(  # noqa: PLR0913 -- hook id, payload, envelope, excerpt + po
         return
     sys.stdout.write(json.dumps(envelope))
     if decision == "deny":
+        write_deny_reason_to_stderr(hso["permissionDecisionReason"])
         sys.exit(2)
 
 

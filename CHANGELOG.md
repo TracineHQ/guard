@@ -14,21 +14,42 @@ adheres to [Semantic Versioning](https://semver.org/).
   `permission_mode` is logged but never changes a decision. Rules that only
   steered a call toward a better shape are gone: plain redirects, `bash -c`,
   `git add -A`, `git branch -D`, `git remote add`, `git worktree add`,
-  `git submodule add`, `git config` writes, exec env vars (`PYTHONPATH`,
+  `git submodule add`, `git config` writes, `git -c` overrides other than
+  `core.hooksPath` and `core.attributesFile` (`alias.*`, `core.pager`,
+  `core.editor`, `core.sshCommand`, `core.fsmonitor`), exec env vars (`PYTHONPATH`,
   `GIT_SSH_COMMAND`), a variable or glob as the command name, `env -i`,
-  `pip` / `npm` / `npx` installs from a URL, `crontab`, `git commit -C` /
-  `--reuse-message`, and the `git -C` subcommand list. Claude Code's
-  classifier judges those calls. What guard
+  `pip` / `npm` installs from a URL, `npx` / `pnpx` / `bunx` / `yarn dlx` of
+  any package (`npx -y <pkg>@<version>` included), `crontab`, `git commit -C` /
+  `--reuse-message`, and the `git -C` subcommand list. Claude Code's own
+  permission step judges those calls, a redirect into a block device
+  (`cat img > /dev/disk2`) among them; `dd of=/dev/disk2` and
+  `tee /dev/disk2` still deny. What guard
   still denies is in `docs/dangerous-commands.md`; where it is headed is in
   `docs/rules-design.md`. The trade-off: a destructive command hidden behind
-  a variable or glob command name (`R=rm; $R -rf ~`) is left to the
-  classifier. On real session commands guard decides as the old `auto` mode
-  did. One known difference: a command whose output runs as code through a
+  a variable or glob command name (`R=rm; $R -rf ~`) is left to Claude Code's
+  permission step. On real session commands guard decides as `auto` mode on
+  the default branch did before this release. One known difference: a
+  command whose output runs as code through a
   substitution was denied when it matched a removed rule, and now passes when
   only that rule matched (`$(npx vitest run)`,
-  `$(echo bash -c 'rm${IFS}-rf${IFS}$HOME')`,
-  `$(git stash show & git -c core.pager=!sh log)`). The same payload run bare
-  passed already.
+  `$(echo bash -c 'rm${IFS}-rf${IFS}$HOME')`). Run bare, the same payload
+  already passed in `auto` on the default branch.
+- **Breaking: `credential_check` is off by default.** The plugin no longer
+  wires it in `hooks/hooks.json`, so plugin installs do not run it. In 1.5.0
+  it asked before a tool call that touched a credential-looking file or value.
+  On the default branch from 2026-10-15 (#73) those asks became denies, so a
+  marketplace install made after that date denied them. Nearly all of its
+  decisions were false positives. It comes back at step 9 of "Order of work"
+  in `docs/rules-design.md`, in a release of its own. Guard makes no
+  credential-protection claim in this release. The shell rules
+  `bash.credential_leak`, `bash.secret_egress`, `bash.secret_value` and
+  `bash.dns_exfil` still run inside `bash_command_validator`. A `settings.json`
+  that wires `run-hook credential_check` by hand still runs it. `guard test`
+  still runs it and labels it: each result gains a `wired_by_plugin` field,
+  false for `credential_check`, and the text output marks that hook
+  "(not wired by the plugin)".
+- `git_c_validator`, `agent_output_guard` and `subagent_scope` still run in
+  this release.
 - A rule turned off with `guard allowlist disable-rule` is skipped and the
   scan goes on, so any other rule the command meets still denies: with
   `bash.always_deny` off, `rm -rf /` still denies as `bash.dangerous_rm`.
@@ -56,10 +77,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 - The `bash.dangerous_construct` deny now names what actually matched:
   output run as code (`bash <(curl ...)`), or a redirect and the sensitive
   path it reaches.
-- An inline program written out literally (`python3 -c '...'`,
-  `python3 - <<'EOF'`, `node -e`, `node --input-type=module < file.mjs`,
-  `osascript -e`, `ruby -e`, `perl -e`) passes: it is as visible as a
-  script file, which already passes. A program from a pipe, a variable, a
+- An inline program for python, node, osascript, ruby or perl written out
+  literally (`python3 -c '...'`, `python3 - <<'EOF'`, `node -e`,
+  `node --input-type=module < file.mjs`, `osascript -e`, `ruby -e`,
+  `perl -e`) passes: it is as visible as a script file, which already
+  passes. `php -r`, `lua -e`, `bun -e` and `deno eval` programs still deny.
+  A program from a pipe, a variable, a
   substitution or an unquoted heredoc that expands is denied, and so is one
   that evals
   stdin (`cat s | python3 -c 'exec(sys.stdin.read())'`, `ruby -e 'eval
@@ -123,6 +146,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- `credential_check` no longer passes a command it crashed on. A token shaped
+  like `~user/path` whose user doesn't exist (`~128GB/s`) made `expanduser`
+  raise, and a crashing hook passes silently, so
+  `echo "~128GB/s"; cat ~/.aws/credentials` went through. Such a token now
+  stays as written, and any other crash in `credential_check` denies with an
+  "internal error" reason instead of passing. The deny goes through the normal
+  decision path, so `off` mode and a disabled rule still pass. Other hooks
+  still fail open.
+- `internal_error` records name the hook that crashed (`hook_id`), and
+  `guard trace` shows it on crash lines.
 - A `trap` handler is checked as a command whatever else the line holds:
   `trap 'rm -rf ~; echo -p' EXIT` passed before.
 - Development dependencies pulled in by pre-commit move past published
@@ -170,6 +203,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A deny now also writes its reason to stderr. Codex reads only stderr when a
+  hook exits 2 and treats an empty stderr as a failed hook, so the call ran.
+  Claude Code still reads the JSON on stdout.
 - Over-blocking found by replaying real agent commands:
   - The fork bomb check reads only the function body, so `f() { ...; } && f`,
     `f 2>&1` and `f | head` pass, and its deny says "fork bomb".
@@ -203,11 +239,33 @@ adheres to [Semantic Versioning](https://semver.org/).
   double quotes) or an ANSI-C quote decodes to a quote or backslash
   (`$'\x27'`), every brace is expanded as before. A `$` ending a quoted regex
   (`'[Tt]ask$'`) is not an ANSI-C quote.
+- A redirect glued to a word is no longer read as part of the word. The
+  floor missed `rm -rf ~>/dev/null`, `rm -rf .>/dev/null`, `rm -rf ~</dev/null`,
+  `rm -rf ~&>/dev/null` and `rm -rf /<<'END-X'` because the operand it saw
+  was `~>/dev/null`, not `~`. An unquoted `>`, `>>`, `>|`, `<`, `<<`, `<<<`,
+  `&>` or `>&` now ends the word before the deny rules look at it, as it does
+  in bash. An operator inside single or double quotes or after a backslash,
+  a descriptor such as `2>&1`, and a digit that belongs to the word (`~2>x`)
+  are read as before. A `$'...'` string is decoded first, so an operator
+  inside one is split like a bare one.
+- A background `&` now separates commands. Guard split a command line on
+  `|`, `||`, `&&` and `;` only, so `a & b` was one segment and the deny rules
+  looked at `a` alone. A lone unquoted `&` now starts a new segment, as in
+  bash, and `|&` is a pipe. Each segment gets the same rules it gets after a
+  `;`. `&&`, `&>`, `&>>`, `>&`, `<&`, an `&` in quotes, after a backslash, in
+  `$(...)`, `${...}` or arithmetic, and a descriptor such as `2>&1` are not
+  separators.
 - Read-only guard CLI calls (`guard status`, `guard allowlist list`,
   `guard mode --help`, `guard allowlist --help`) no longer trip
   `protected_files`.
 - `git -C <repo> fetch` passes. Only `--upload-pack`, `--exec` and an
   `ext::` remote, which run a program, deny.
+- `git grep` reads short flags and long prefixes the way git does. `-O`
+  bundled behind another flag (`-nOvim`) and a shortened
+  `--open-files-in-pager` (`--op=vim`) now deny. `-e` or `-f` inside a bundle
+  takes the rest of the word as its pattern, so `-ne-O2` passes. A
+  separate word that looks like `-O<pager>` still denies after `-e` or `--`:
+  guard sees quote-folded words and cannot tell a pattern from an option.
 - The `unknown_flags` telemetry `SECURITY.md` describes is written: an admin
   CLI command guard passes logs its unrecognized `--*` flags. It used to ride
   only on approvals, which admin CLI commands never got. Only the

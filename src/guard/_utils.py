@@ -383,11 +383,12 @@ def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
-def log_internal_error(exc: BaseException, *, session_id: str = "") -> None:
+def log_internal_error(exc: BaseException, *, session_id: str = "", hook_id: str = "") -> None:
     """Append a structured ``internal_error`` JSONL record.
 
-    Called from ``safe_main`` before fail-open so a silent crash becomes an
-    observable event. The traceback is hashed (not stored) to avoid leaking
+    Called from ``safe_main`` before fail-open, and from ``credential_check``
+    before it fails closed, so a silent crash becomes an observable event. The
+    traceback is hashed (not stored) to avoid leaking
     file paths or payload contents; operators bucket repeat failures by hash.
     ``exc_msg`` is passed through ``_redact_secrets`` because a hook that
     crashes mid-credential-handling may surface the value in its exception
@@ -408,6 +409,7 @@ def log_internal_error(exc: BaseException, *, session_id: str = "") -> None:
             "exc_class": type(exc).__name__,
             "exc_msg": redacted_msg,
             "traceback_hash": tb_hash,
+            "hook_id": hook_id,
             "session_id": session_id,
             "timestamp": _utc_now_iso(),
         },
@@ -520,6 +522,18 @@ def sanitize_for_stderr(text: str, *, max_len: int = 200) -> str:
     other control sequences into developer terminals.
     """
     return _CONTROL_CHARS_RE.sub("?", text)[:max_len]
+
+
+# Room for the whole steering text: Codex shows the model what stderr holds,
+# and the 200-character default above would cut it off.
+_DENY_REASON_STDERR_MAX_CHARS = 2000
+
+
+def write_deny_reason_to_stderr(reason: str) -> None:
+    """Mirror a deny reason on stderr: Codex reads only stderr on exit 2."""
+    with contextlib.suppress(OSError):
+        sys.stderr.write(sanitize_for_stderr(reason, max_len=_DENY_REASON_STDERR_MAX_CHARS) + "\n")
+        sys.stderr.flush()
 
 
 # === Path-token extraction (universal credential scanner) ===
@@ -644,8 +658,12 @@ def safe_main(hook_fn: Callable[[dict[str, Any]], None]) -> None:
             sid = payload.get("session_id")
             if isinstance(sid, str):
                 session_id = sid
+        # Name the hook from the file its function lives in, so a crash record
+        # says which check went silent.
+        code = getattr(hook_fn, "__code__", None)
+        hook_id = f"guard.{Path(code.co_filename).stem}" if code else ""
         with contextlib.suppress(Exception):
-            log_internal_error(exc, session_id=session_id)
+            log_internal_error(exc, session_id=session_id, hook_id=hook_id)
         if os.environ.get("GUARD_DEBUG") == "1":
             import traceback  # noqa: PLC0415 -- deferred import, only loaded on debug path
 

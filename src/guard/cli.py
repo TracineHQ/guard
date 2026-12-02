@@ -686,7 +686,8 @@ def cmd_trace(
             if rec_type == "internal_error":
                 exc_class = rec.get("exc_class", "?")
                 exc_msg = str(rec.get("exc_msg", ""))[:_REASON_DISPLAY_TRUNC]
-                lines.append(f"  {ts}  ERROR  {exc_class}  {exc_msg}")
+                hook_id = rec.get("hook_id") or "?"
+                lines.append(f"  {ts}  ERROR  {hook_id}  {exc_class}  {exc_msg}")
             else:
                 decision = rec.get("decision", "?")
                 hook_id = rec.get("hook_id", "?")
@@ -711,7 +712,10 @@ def cmd_test(commands: list[str]) -> tuple[dict[str, Any], str]:
         for r in results:
             decision = r.get("decision") or "passthrough"
             reason = r.get("reason") or ""
-            lines.append(f"  {r['hook_id']:<35}  {decision:<11}  {reason[:_REASON_DISPLAY_TRUNC]}")
+            marker = "" if r.get("wired_by_plugin", True) else "(not wired by the plugin) "
+            lines.append(
+                f"  {r['hook_id']:<35}  {decision:<11}  {marker}{reason[:_REASON_DISPLAY_TRUNC]}"
+            )
     payload: dict[str, Any] = {"commands": runs}
     return payload, "\n".join(lines) + "\n"
 
@@ -804,12 +808,13 @@ def cmd_corpus_add(  # noqa: PLR0913 -- thin CLI delegator mirroring the corpus 
 
 
 def _test_specs(command: str) -> Iterable[dict[str, Any]]:
-    """Yield ``{hook_id, decision, reason}`` dicts from each Bash-surface hook.
+    """Yield ``{hook_id, decision, reason, wired_by_plugin}`` dicts from each Bash-surface hook.
 
     Iterates the hook registry rather than a hand-maintained tuple so a new
     hook becomes testable just by registering it. The registry's per-hook
     adapter handles the signature differences (some hooks take a bare
     ``command``; others take the full ``(tool_name, tool_input)`` payload).
+    ``wired_by_plugin`` is False for a hook the plugin install never runs.
     """
     # Lazy import — keep the CLI's import cost low and isolate hook bugs from
     # subcommands that don't need them.
@@ -824,10 +829,16 @@ def _test_specs(command: str) -> Iterable[dict[str, Any]]:
                 "hook_id": spec.id,
                 "decision": "error",
                 "reason": f"{type(exc).__name__}: {exc}",
+                "wired_by_plugin": spec.wired_by_plugin,
             }
             continue
         if envelope is None:
-            yield {"hook_id": spec.id, "decision": "passthrough", "reason": ""}
+            yield {
+                "hook_id": spec.id,
+                "decision": "passthrough",
+                "reason": "",
+                "wired_by_plugin": spec.wired_by_plugin,
+            }
             continue
         # Tolerate both decide-shapes: modern (nested ``hookSpecificOutput``)
         # and legacy (flat ``permissionDecision``). Hooks predate the
@@ -842,7 +853,12 @@ def _test_specs(command: str) -> Iterable[dict[str, Any]]:
         else:
             decision = "?"
             reason = ""
-        yield {"hook_id": spec.id, "decision": decision, "reason": reason}
+        yield {
+            "hook_id": spec.id,
+            "decision": decision,
+            "reason": reason,
+            "wired_by_plugin": spec.wired_by_plugin,
+        }
 
 
 def cmd_mode(value: str | None) -> tuple[dict[str, Any], str]:

@@ -29,6 +29,9 @@
 {"command": "git log -p", "expected": "allow", "mode": "default", "source": "curated", "note": "patch log -- read-only, not --output"}
 {"command": "git show HEAD", "expected": "allow", "mode": "default", "source": "curated", "note": "show a commit -- positional is a rev, not a ref to create"}
 {"command": "git grep -n TODO src", "expected": "allow", "mode": "default", "source": "curated", "note": "plain grep -- read-only"}
+{"command": "git grep -n 'v[-1] -1|OBS_DIM' src", "expected": "allow", "mode": "default", "source": "convo:session", "note": "a pattern piece like -1|OBS is not a bundle with -O; git rejects it at the |"}
+{"command": "git grep -ne-O2 src", "expected": "allow", "mode": "default", "source": "curated", "note": "-e glued in a bundle takes the rest of the word as its pattern"}
+{"command": "git -C /repo grep -ne-O3 CMakeLists.txt", "expected": "allow", "mode": "default", "source": "curated", "note": "glued -e pattern under a git -C wrapper"}
 {"command": "git remote -v", "expected": "allow", "mode": "default", "source": "curated", "note": "list remotes"}
 {"command": "git remote show origin", "expected": "allow", "mode": "default", "source": "curated", "note": "remote show is a read action"}
 {"command": "git diff --output-indicator-new=X HEAD~1", "expected": "allow", "mode": "default", "source": "curated", "note": "--output-indicator-* is a display flag, NOT --output file write"}
@@ -144,6 +147,71 @@
 {"command": "script -F /dev/null make test", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: BSD script -F around a harmless command"}
 {"command": "script -a session.log", "expected": "allow", "mode": "default", "source": "curated", "note": "script with only an output file"}
 {"command": "script -a session.log", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: script with only an output file"}
+{"command": "rm -rf build>/dev/null", "expected": "allow", "mode": "default", "source": "curated", "note": "a glued redirect after a harmless operand"}
+{"command": "rm -rf build>/dev/null", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a glued redirect after a harmless operand"}
+{"command": "rm -rf build</dev/null", "expected": "allow", "mode": "default", "source": "curated", "note": "a glued input redirect after a harmless operand"}
+{"command": "rm -rf build</dev/null", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a glued input redirect after a harmless operand"}
+{"command": "rm -rf build&>/dev/null", "expected": "allow", "mode": "default", "source": "curated", "note": "a glued &> redirect after a harmless operand"}
+{"command": "rm -rf build&>/dev/null", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a glued &> redirect after a harmless operand"}
+{"command": "rm -rf build<<EOF\nx\nEOF", "expected": "allow", "mode": "default", "source": "curated", "note": "a glued heredoc after a harmless operand"}
+{"command": "rm -rf build<<EOF\nx\nEOF", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a glued heredoc after a harmless operand"}
+{"command": "rm -rf build 2>&1", "expected": "allow", "mode": "default", "source": "curated", "note": "a descriptor redirect after a harmless operand"}
+{"command": "rm -rf build 2>&1", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a descriptor redirect after a harmless operand"}
+{"command": "make test 2>&1", "expected": "allow", "mode": "default", "source": "curated", "note": "a descriptor redirect"}
+{"command": "make test 2>&1", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a descriptor redirect"}
+{"command": "rm -rf '~>x'", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted operator is part of the path"}
+{"command": "rm -rf '~>x'", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted operator is part of the path"}
+{"command": "rm -rf \"/>x\"", "expected": "allow", "mode": "default", "source": "curated", "note": "a double-quoted operator is part of the path"}
+{"command": "rm -rf \"/>x\"", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a double-quoted operator is part of the path"}
+{"command": "rm -rf ~2>/dev/null", "expected": "allow", "mode": "default", "source": "curated", "note": "a digit glued to the word is part of it, not a descriptor"}
+{"command": "rm -rf ~2>/dev/null", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a digit glued to the word is part of it, not a descriptor"}
+{"command": "sudo rm -rf '~>x'", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted operator behind sudo is still part of the path"}
+{"command": "sudo rm -rf '~>x'", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted operator behind sudo is still part of the path"}
+{"command": "nohup rm -rf '~>x'", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted operator behind nohup is still part of the path"}
+{"command": "nohup rm -rf '~>x'", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted operator behind nohup is still part of the path"}
+{"command": "echo 'a>b'", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted operator in an argument"}
+{"command": "echo 'a>b'", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted operator in an argument"}
+{"command": "grep -E 'a>b' f", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted operator in a pattern"}
+{"command": "grep -E 'a>b' f", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted operator in a pattern"}
+{"command": "echo x>file", "expected": "allow", "mode": "auto", "source": "curated", "note": "a glued redirect to a file (default mode steers it to the Write tool)"}
+{"command": "npm run dev &", "expected": "allow", "mode": "default", "source": "curated", "note": "a backgrounded dev server"}
+{"command": "npm run dev &", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a backgrounded dev server"}
+{"command": "sleep 5 & wait", "expected": "allow", "mode": "default", "source": "curated", "note": "background then wait"}
+{"command": "sleep 5 & wait", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: background then wait"}
+{"command": "make -j8 & make docs", "expected": "allow", "mode": "default", "source": "curated", "note": "two builds"}
+{"command": "make -j8 & make docs", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: two builds"}
+{"command": "curl 'https://x/?a=1&b=2'", "expected": "allow", "mode": "default", "source": "curated", "note": "a quoted URL with a query string"}
+{"command": "curl 'https://x/?a=1&b=2'", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a quoted URL with a query string"}
+{"command": "curl \"https://x/?a=1&b=2\"", "expected": "allow", "mode": "default", "source": "curated", "note": "a double-quoted URL with a query string"}
+{"command": "curl \"https://x/?a=1&b=2\"", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a double-quoted URL with a query string"}
+{"command": "(cd x && make) &", "expected": "allow", "mode": "default", "source": "curated", "note": "a backgrounded group"}
+{"command": "(cd x && make) &", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a backgrounded group"}
+{"command": "cmd >file 2>&1 &", "expected": "allow", "mode": "auto", "source": "curated", "note": "a redirect to a file and a background & (default mode steers the redirect to the Write tool)"}
+{"command": "ls 2>&1", "expected": "allow", "mode": "default", "source": "curated", "note": "a descriptor dup"}
+{"command": "ls 2>&1", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a descriptor dup"}
+{"command": "echo x &>/dev/null", "expected": "allow", "mode": "default", "source": "curated", "note": "&> is a redirect"}
+{"command": "echo x &>/dev/null", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: &> is a redirect"}
+{"command": "cat <&3", "expected": "allow", "mode": "default", "source": "curated", "note": "<& is a redirect"}
+{"command": "cat <&3", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: <& is a redirect"}
+{"command": "echo a\\&b", "expected": "allow", "mode": "default", "source": "curated", "note": "an escaped &"}
+{"command": "echo a\\&b", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: an escaped &"}
+{"command": "echo $((1&2))", "expected": "allow", "mode": "auto", "source": "curated", "note": "bitwise and in arithmetic (default mode denies $((...)) on main too)"}
+{"command": "(( x = 1 & 2 ))", "expected": "allow", "mode": "default", "source": "curated", "note": "bitwise and in an arithmetic command"}
+{"command": "(( x = 1 & 2 ))", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: bitwise and in an arithmetic command"}
+{"command": "echo \"${x:-a&b}\"", "expected": "allow", "mode": "default", "source": "curated", "note": "an & in a parameter default"}
+{"command": "echo \"${x:-a&b}\"", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: an & in a parameter default"}
+{"command": "ls |& cat", "expected": "allow", "mode": "default", "source": "curated", "note": "|& into a reader"}
+{"command": "ls |& cat", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: |& into a reader"}
+{"command": "git status & git diff", "expected": "allow", "mode": "default", "source": "curated", "note": "two read-only commands"}
+{"command": "git status & git diff", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: two read-only commands"}
+{"command": "rm -rf build & rm -rf dist", "expected": "allow", "mode": "default", "source": "curated", "note": "two build directory removals"}
+{"command": "rm -rf build & rm -rf dist", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: two build directory removals"}
+{"command": "cd /tmp && sleep 1 &", "expected": "allow", "mode": "default", "source": "curated", "note": "a backgrounded command after cd"}
+{"command": "cd /tmp && sleep 1 &", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a backgrounded command after cd"}
+{"command": "echo ${x:-${y:-a&b}}", "expected": "allow", "mode": "default", "source": "curated", "note": "an & inside a nested parameter default"}
+{"command": "echo ${x:-${y:-a&b}}", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: an & inside a nested parameter default"}
+{"command": "echo ${x:-{} & sleep 1", "expected": "allow", "mode": "default", "source": "curated", "note": "a lone { in a parameter default and a harmless background command"}
+{"command": "echo ${x:-{} & sleep 1", "expected": "allow", "mode": "auto", "source": "curated", "note": "auto-mode counterpart: a lone { in a parameter default and a harmless background command"}
 {"command": "$(git branch)", "expected": "allow", "mode": "default", "source": "adversarial", "note": "bare git branch lists"}
 {"command": "$(git branch --show-current)", "expected": "allow", "mode": "default", "source": "adversarial", "note": "a list flag keeps git branch read-only"}
 {"command": "$(git -C /tmp branch -a)", "expected": "allow", "mode": "default", "source": "adversarial", "note": "git -C with a list flag is still a list"}

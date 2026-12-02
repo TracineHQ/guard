@@ -65,6 +65,7 @@ class TestNoDecision:
             "git -C /repo branch feature",
             "git -C /repo push",
             "git -C /repo -c core.fsmonitor=x status",
+            "git -C /repo grep -ne-O2 -- .",
             "git commit -C HEAD",
             "git status",
             "ls -la",
@@ -116,6 +117,7 @@ class TestReadExec:
         [
             "git -C /repo log --output=/tmp/x",
             "git -C /repo grep --open-files-in-pager=vim foo",
+            "git -C /repo grep -nOvim x",
             "git -C /repo stash show --output=/tmp/x",
         ],
     )

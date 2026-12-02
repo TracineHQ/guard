@@ -452,6 +452,20 @@ def test_trace_unknown_session_returns_zero(populated_log: Path) -> None:
     assert payload["records"] == []
 
 
+def test_trace_names_the_hook_on_crash_lines(decision_log_env: Path) -> None:
+    from guard._utils import log_internal_error
+    from guard.cli import cmd_trace
+
+    try:
+        msg = "boom"
+        raise RuntimeError(msg)  # noqa: TRY301 -- intentional: synthesise an exc to log
+    except RuntimeError as exc:
+        log_internal_error(exc, session_id="sess-C", hook_id="guard.credential_check")
+
+    _, pretty = cmd_trace("sess-C")
+    assert "ERROR  guard.credential_check  RuntimeError  boom" in pretty
+
+
 # === guard test ===
 
 
@@ -536,6 +550,28 @@ def test_test_routes_credential_check_for_tar_create() -> None:
         f"credential path; got {decisions.get('guard.credential_check')!r}. "
         f"Full results: {payload['commands'][0]['results']}"
     )
+
+
+def test_test_labels_the_hook_the_plugin_does_not_wire() -> None:
+    """``credential_check`` still runs in ``guard test`` but is labeled as not wired."""
+    from guard.cli import cmd_test
+
+    payload, _ = cmd_test(["tar --create -f /tmp/x.tar ~/.aws/credentials"])
+    wired = {r["hook_id"]: r["wired_by_plugin"] for r in payload["commands"][0]["results"]}
+    assert wired.pop("guard.credential_check") is False
+    assert wired
+    assert all(wired.values()), wired
+
+
+def test_test_text_marks_the_hook_the_plugin_does_not_wire() -> None:
+    """The terminal output marks ``credential_check`` too, not just the JSON."""
+    from guard.cli import cmd_test
+
+    _, pretty = cmd_test(["tar --create -f /tmp/x.tar ~/.aws/credentials"])
+    lines = pretty.splitlines()
+    marked = [line for line in lines if "(not wired by the plugin)" in line]
+    assert len(marked) == 1, pretty
+    assert "guard.credential_check" in marked[0]
 
 
 # === guard diff ===

@@ -7,9 +7,10 @@ disable-model-invocation: true
 
 # /guard:test
 
-Invoke `bash_command_validator.decide()`, `git_c_validator.decide()`, and
-`commit_message_validator.decide()` directly on the supplied command and
-print what each hook would decide. No log access, no subprocess.
+Invoke each Bash-surface hook's `decide()` directly on the supplied command
+and print what each hook would decide. No log access, no subprocess. A hook
+the plugin does not wire (`credential_check` in 2.0.0) still runs here and
+is labeled `wired_by_plugin: false`.
 
 ```!
 guard test "$ARGUMENTS"

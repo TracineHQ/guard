@@ -56,7 +56,7 @@ Edit: file_path=~/.aws/credentials
 into transcripts and decision logs, and edits to credential stores can
 overwrite real credentials with placeholder strings.
 
-**What guard does.** `credential_check` denies when an
+**What guard does.** Off by default in 2.0.0. When wired by hand, `credential_check` denies when an
 edit targets a known credential file (`~/.aws/credentials`, `~/.ssh/id_*`,
 `.env`, `*.pem`, `*.key`, etc.) or when a Bash command references one.
 The decision log truncates large fields so a literal key in the command

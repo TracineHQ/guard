@@ -1,6 +1,6 @@
 ---
 name: guard
-description: Configure guard's safety hooks and explain what each hook catches — bash command validation (rm -rf, force-push, interpreter eval, shell wrappers, pipe-to-shell), git safety (-c config injection, core.hooksPath/attributesFile, destructive flags), credential scanning, commit-message rules, protected files, agent output, subagent scope.
+description: Configure guard's safety hooks and explain what each hook catches. Covers bash command validation (rm -rf, force-push, interpreter eval, shell wrappers, pipe-to-shell), git safety (-c config injection, core.hooksPath/attributesFile, destructive flags), commit-message rules, protected files, agent output, subagent scope.
 when_to_use: When the user asks to enable/disable a guard hook, change the decision log path, switch guard mode (enforce / shadow / off), troubleshoot guard's output, or asks "why did guard block X" / "what does <hook> catch".
 ---
 
@@ -19,7 +19,7 @@ authoritative references. Quick map:
   inline programs guard can't read (`python3 -c "$CODE"`, a program piped
   in or evaluating stdin; a literal `python3 -c '...'` passes); a `bash -c`
   string guard can't read (empty, `{}`, `"$X"`); `eval`; pipe-to-shell
-  (`curl ... | sh`); credential leaks (`gh auth token`, `aws sts get-session-token`);
+  (`curl ... | sh`);
   payloads hidden in `$(...)`, `bash -c` strings, function bodies and `trap`
   handlers, each checked as a command;
   **admin-CLI default-deny** for `aws`, `gcloud`, `az`, `kubectl`, `launchctl` —
@@ -34,7 +34,7 @@ authoritative references. Quick map:
 - `commit_message_validator` — AI-attribution trailers in commit messages
   (`Co-Authored-By: Claude`, `Generated with Claude Code`); also denies
   opaque message sources (`-F <stream>`, `--file=-`, paths outside cwd).
-- `credential_check` — secret patterns in Edit/Write/Bash payloads.
+- `credential_check`: off by default in 2.0.0; see CHANGELOG.
 - `protected_files` — Edit/Write (and Bash writes) to guard's own hook code,
   meaning the install that's running (matched by real path, so a clone or
   worktree of guard's source stays editable),

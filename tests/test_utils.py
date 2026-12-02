@@ -20,6 +20,7 @@ from guard._utils import (
     log_decision,
     read_permission_mode,
     sanitize_for_stderr,
+    write_deny_reason_to_stderr,
 )
 
 SRC_DIR = str(Path(__file__).resolve().parent.parent / "src")
@@ -564,6 +565,36 @@ def test_sanitize_for_stderr_preserves_normal_text() -> None:
     assert sanitize_for_stderr(text) == text
 
 
+# === write_deny_reason_to_stderr: the deny reason Codex reads on exit 2 ===
+
+
+def test_deny_reason_goes_to_stderr_as_one_line(capsys: pytest.CaptureFixture[str]) -> None:
+    write_deny_reason_to_stderr("guard denied: bash.always_deny.\nBlocked:\t`rm -rf /`\x1b[0m")
+    err = capsys.readouterr().err
+    assert err == "guard denied: bash.always_deny.?Blocked:?`rm -rf /`?[0m\n"
+
+
+def test_deny_reason_on_stderr_keeps_up_to_2000_characters(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write_deny_reason_to_stderr("a" * 500)
+    assert capsys.readouterr().err == "a" * 500 + "\n"
+    write_deny_reason_to_stderr("b" * 2500)
+    assert capsys.readouterr().err == "b" * 2000 + "\n"
+
+
+def test_deny_reason_stderr_write_error_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _ClosedStream:
+        def write(self, _text: str) -> int:
+            raise OSError
+
+        def flush(self) -> None:
+            raise OSError
+
+    monkeypatch.setattr(sys, "stderr", _ClosedStream())
+    write_deny_reason_to_stderr("guard denied: bash.always_deny.")
+
+
 # === all_paths_in (universal path scanner) ===
 
 
@@ -803,10 +834,12 @@ def test_safe_main_in_process_passthrough_on_exception(
     # Must not raise.
     _utils.safe_main(crashing_hook)
 
-    # And it must have written an internal_error record with the session_id.
+    # And it must have written an internal_error record with the session_id,
+    # naming the hook from the file the crashing function lives in.
     record = json.loads(guard_decisions_jsonl.read_text().splitlines()[-1])
     assert record["type"] == "internal_error"
     assert record["session_id"] == "abc"
+    assert record["hook_id"] == "guard.test_utils"
 
 
 def test_safe_main_debug_branch_emits_traceback(

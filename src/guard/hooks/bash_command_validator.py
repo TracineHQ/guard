@@ -37,6 +37,7 @@ from guard._utils import (
     read_permission_mode,
     safe_main,
     sanitize_for_stderr,
+    write_deny_reason_to_stderr,
 )
 from guard._utils import (
     token_basename as _basename,
@@ -266,12 +267,41 @@ def strip_inline_comment(line: str) -> str:
     return line
 
 
+def _parameter_end(line: str, start: int) -> int:
+    """Index just past the ``}`` that closes the ``${`` at ``start``, else ``-1``.
+
+    Bash closes ``${`` at the first ``}`` and nests only on another ``${``. A
+    ``${`` that is escaped or single-quoted is text, not a nest, and a quoted or
+    escaped ``}`` closes early: a short end splits more, so it fails closed.
+    """
+    depth = 0
+    quoted = False
+    i = start
+    while i < len(line):
+        c = line[i]
+        if c == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        elif quoted:
+            quoted = c != "'"
+        elif c == "\\" and line[i + 1 : i + 2] != "}":
+            i += 1
+        elif c == "'":
+            quoted = True
+        elif c == "$" and line[i + 1 : i + 2] == "{":
+            depth += 1
+            i += 1
+        i += 1
+    return -1
+
+
 def _split_on_operators(line: str) -> list[tuple[str, str]]:
-    """Split a single (no-newline) line on ``|``/``||``/``&&``/``;`` outside quotes.
+    """Split a single (no-newline) line on ``|``/``|&``/``||``/``&&``/``&``/``;`` outside quotes.
 
     Returns ``(operator_before, segment)`` pairs. ``operator_before`` is the
     operator that PRECEDES the segment: ``""`` for the first segment, then one of
-    ``"|"``, ``"||"``, ``"&&"``, ``";"``. The operator identity lets callers
+    ``"|"`` (also for ``|&``), ``"||"``, ``"&&"``, ``"&"``, ``";"``. The operator identity lets callers
     distinguish a true pipe (RHS consumes the LHS's stdout, so only
     ``SAFE_PIPE_COMMANDS`` applies) from a sequence operator (each side is an
     independent command, so the full ``SAFE_PREFIXES`` set applies).
@@ -290,6 +320,8 @@ def _split_on_operators(line: str) -> list[tuple[str, str]]:
     pending_op = ""  # operator preceding the segment currently accumulating in buf
     in_single = in_double = in_backtick = False
     cmdsub_depth = 0  # nesting depth inside $( ... )
+    after_redirect = -1  # index just past the last unescaped ``<`` or ``>``
+    amp_literal_end = 0  # index just past the ``((...))`` or ``${...}`` being read
     i = 0
     n = len(line)
     while i < n:
@@ -390,10 +422,30 @@ def _split_on_operators(line: str) -> list[tuple[str, str]]:
             pending_op = "&&"
             i += 2
             continue
+        if c == "(" and nxt == "(" and i >= amp_literal_end:
+            amp_literal_end = max(_arithmetic_end(line, i), 0)
+        if c == "$" and nxt == "{" and i >= amp_literal_end:
+            amp_literal_end = max(_parameter_end(line, i), 0)
+        if c == "&" and nxt != ">" and after_redirect != i and i >= amp_literal_end:
+            # A lone ``&`` runs the command before it in the background, so what
+            # follows is a separate command. ``&>``, ``>&``, ``<&`` and ``&`` in
+            # arithmetic or a ``${...}`` are not that.
+            segments.append((pending_op, "".join(buf)))
+            buf = []
+            pending_op = "&"
+            i += 1
+            continue
         if c == "|" and buf and buf[-1] == ">":
             # ``>|`` is the noclobber-override redirect, not a pipe.
             buf.append(c)
             i += 1
+            continue
+        if c == "|" and nxt == "&":
+            # ``|&`` is a pipe that carries stderr too.
+            segments.append((pending_op, "".join(buf)))
+            buf = []
+            pending_op = "|"
+            i += 2
             continue
         if c in {"|", ";"}:
             segments.append((pending_op, "".join(buf)))
@@ -402,6 +454,8 @@ def _split_on_operators(line: str) -> list[tuple[str, str]]:
             i += 1
             continue
         buf.append(c)
+        if c in "<>":
+            after_redirect = i + 1
         i += 1
     if buf:
         segments.append((pending_op, "".join(buf)))
@@ -481,8 +535,8 @@ def split_pipeline_with_ops(command: str) -> list[tuple[str, str]]:
     Like :func:`split_pipeline` (operator splitting is quote-aware; subshell /
     brace-group / leading-bang wrappers are stripped), but each segment is paired
     with the operator that precedes it. ``operator_before`` is ``""`` for the very
-    first segment, ``"|"`` for a true pipe RHS, and ``"&&"`` / ``"||"`` / ``";"``
-    for sequence operators. A segment that is first on a continuation line
+    first segment, ``"|"`` for a true pipe RHS, and ``"&&"`` / ``"||"`` / ``"&"`` /
+    ``";"`` for sequence operators. A segment that is first on a continuation line
     (newline-separated) is reported as a sequence (``";"``) — a newline never
     pipes stdout into the next command.
 
@@ -2755,7 +2809,79 @@ def _exceeds_unwrap_cap(segment: str) -> bool:
     return nxt_norm != current and nxt_norm not in seen
 
 
-def _candidate_forms(segment: str) -> list[str]:
+_GLUED_REDIRECT_OP_RE = re.compile(r"&>>?|<<<|<<-?|<>|<&|>&|>>|>\||<|>")
+# Where the text of a quote, ``$'...'`` or ``${...}`` ends.
+_GLUED_QUOTE_END = {"'": "'", "$'": "'", '"': '"', "`": "`", "${": "}"}
+
+
+def _space_glued_redirects(segment: str) -> str:
+    r"""Put a space before each unquoted redirect operator that is glued to a word.
+
+    Bash ends a word at ``<`` and ``>``: ``rm -rf ~>/dev/null`` is ``rm -rf ~``
+    with its output redirected, so ``~`` is the operand. A word of only digits
+    before the operator is its file descriptor (``2>&1``) and stays attached.
+    Quotes, ``$'...'``, ``${...}`` and ``$(...)`` / ``<(...)`` bodies are left alone.
+    """
+    if "<" not in segment and ">" not in segment:
+        return segment
+    out: list[str] = []
+    in_word = False  # the text written so far ends in a run of non-blank characters
+    all_digits = False  # ... and that run is only digits
+    quote = ""
+    depth = 0
+    i = 0
+
+    def emit(text: str) -> None:
+        nonlocal in_word, all_digits
+        out.append(text)
+        for ch in text:
+            if ch.isspace():
+                in_word = all_digits = False
+            else:
+                all_digits = ch.isdigit() and (all_digits or not in_word)
+                in_word = True
+
+    while i < len(segment):
+        c = segment[i]
+        if quote:
+            if c == "\\" and quote != "'":
+                emit(segment[i : i + 2])
+                i += 2
+                continue
+            if c == _GLUED_QUOTE_END[quote]:
+                quote = ""
+        elif c == "\\":
+            emit(segment[i : i + 2])
+            i += 2
+            continue
+        elif c in "'\"`":
+            quote = c
+        elif segment.startswith(("$'", "${"), i):
+            quote = segment[i : i + 2]
+            emit(quote)
+            i += 2
+            continue
+        elif segment.startswith(("$(", "<(", ">("), i):
+            depth += 1
+            emit(segment[i : i + 2])
+            i += 2
+            continue
+        elif depth and c in "()":
+            depth += 1 if c == "(" else -1
+        elif c in "<>&" and not depth:
+            op = _GLUED_REDIRECT_OP_RE.match(segment, i)
+            if op:
+                if in_word and not all_digits:
+                    emit(" ")
+                emit(op.group())
+                i = op.end()
+                continue
+        emit(c)
+        i += 1
+    return "".join(out)
+
+
+def _candidate_forms(segment: str, *, raw: bool = True) -> list[str]:
     """Return all canonical forms of ``segment`` that matchers should consider.
 
     A single attacker-supplied segment may need to be evaluated under several
@@ -2774,6 +2900,11 @@ def _candidate_forms(segment: str) -> list[str]:
     so every matcher sees every peel layer.
     """
     forms: list[str] = []
+    if raw:
+        # A redirect glued to a word (``rm -rf ~>/dev/null``) is split off it, as
+        # bash does, so the deny matchers see ``~`` as the operand. Only raw text
+        # still has its quotes: a normalized form's ``'~>x'`` is a bare ``~>x``.
+        segment = _space_glued_redirects(segment)
     normalized = _normalize_segment(segment)
     forms.append(normalized)
     # Runner strip operates on the raw segment so ``bash -c "rm -rf /"``
@@ -5679,7 +5810,7 @@ def _exec_wrapper_candidates(seg: str) -> list[str]:
         # find`` -> ``sudo find`` -> ``find``), which _candidate_forms strips but
         # _strip_exec_wrapper does not. Without this, stacked exec-wrapper +
         # runner combos hide the inner command from every floor matcher.
-        nexts.extend(_normalize_segment(cf) for cf in _candidate_forms(item))
+        nexts.extend(_normalize_segment(cf) for cf in _candidate_forms(item, raw=False))
         for norm in nexts:
             if norm and norm not in seen:
                 seen.add(norm)
@@ -8327,6 +8458,7 @@ def hook(payload: dict[str, Any]) -> None:
     }
     sys.stdout.write(json.dumps(output))
     if decision.get("permissionDecision") == "deny":
+        write_deny_reason_to_stderr(decision.get("permissionDecisionReason", ""))
         sys.exit(2)
 
 
