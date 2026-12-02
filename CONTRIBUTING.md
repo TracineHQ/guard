@@ -18,6 +18,18 @@ uv sync --all-extras
 This pulls dev dependencies (ruff, mypy, pytest). Guard itself is stdlib-only
 at runtime; the dev tooling is the only third-party code in the tree.
 
+Dependencies wait out a 7-day cooldown. `exclude-newer = "7 days"` under
+`[tool.uv]` in `pyproject.toml` makes uv skip any release younger than a
+week, and Dependabot's version updates wait the same 7 days. To take a
+security fix sooner, add this line under `[tool.uv]` and run `uv lock`:
+
+```toml
+exclude-newer-package = { somepkg = false }
+```
+
+Remove it and re-lock once that release is 7 days old. See uv's
+[resolution docs](https://docs.astral.sh/uv/concepts/resolution/#reproducible-resolutions).
+
 ## Run checks
 
 ```
