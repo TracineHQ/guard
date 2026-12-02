@@ -21,8 +21,9 @@ at runtime; the dev tooling is the only third-party code in the tree.
 Dependencies wait out a 7-day cooldown. `exclude-newer = "7 days"` under
 `[tool.uv]` in `pyproject.toml` makes uv skip any release younger than a
 week, and Dependabot's version updates wait the same 7 days. This needs uv
-0.9.25 or newer: older uv ignores the setting and re-locks without it. To
-take a security fix sooner, add this line under `[tool.uv]`:
+0.11.8 or newer: `required-version` stops older uv, except uv before 0.9.17,
+which ignores the setting and re-locks without it. To take a security fix
+sooner, add this line under `[tool.uv]`:
 
 ```toml
 exclude-newer-package = { somepkg = false }
