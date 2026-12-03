@@ -640,8 +640,10 @@ def cmd_silent(
     }
 
     lines = [
-        f"Rules that have not fired in {_since_repr(since)} "
-        f"(but have fired at some point in this log):",
+        (
+            f"Rules that have not fired in {_since_repr(since)} "
+            f"(but have fired at some point in this log):"
+        ),
     ]
     if not silent:
         lines.append("  (all known rules have fired recently)")

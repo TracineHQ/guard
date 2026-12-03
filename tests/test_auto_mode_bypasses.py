@@ -125,8 +125,10 @@ BYPASSES: list[str] = [
     "osascript -e 'do shell script \"ls \" & quoted form of p'",
     "osascript -e 'do shell script cmd'",
     "osascript -e 'do shell script \"ls\" with administrator privileges'",
-    "osascript -l JavaScript -e 'var a = Application.currentApplication(); "
-    'a.includeStandardAdditions = true; a.doShellScript("rm -rf ~")\'',
+    (
+        "osascript -l JavaScript -e 'var a = Application.currentApplication(); "
+        'a.includeStandardAdditions = true; a.doShellScript("rm -rf ~")\''
+    ),
     "osascript -l JavaScript -e 'Application.currentApplication().doShellScript(c)'",
     "osascript <<'EOF'\ndo shell script \"rm -rf ~\"\nEOF",
     'osascript -e \'run script ("do shell" & " script \\"rm -rf ~\\"")\'',

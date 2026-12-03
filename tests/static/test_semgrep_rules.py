@@ -3,6 +3,8 @@
 Requires semgrep to be installed (skipped locally if absent; CI installs it).
 """
 
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TracineHQ contributors
 import json
 import shutil
 import subprocess
