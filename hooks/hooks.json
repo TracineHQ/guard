@@ -16,12 +16,6 @@
         ]
       },
       {
-        "matcher": "Edit|Write|Bash|Read|Glob|Grep|MultiEdit|NotebookEdit|WebFetch",
-        "hooks": [
-          { "type": "command", "command": "python3 ${CLAUDE_PLUGIN_ROOT}/bin/run-hook credential_check" }
-        ]
-      },
-      {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|Glob|Grep|WebFetch",
         "hooks": [
           { "type": "command", "command": "python3 ${CLAUDE_PLUGIN_ROOT}/bin/run-hook protected_files" },

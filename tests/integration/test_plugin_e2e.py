@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from guard._utils import sanitize_for_stderr
 from tests._helpers import REPO_ROOT as REPO
 
 PLUGIN_VERSION = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["version"]
@@ -38,14 +39,13 @@ EXPECTED_PRE_TOOL_USE_HOOK_NAMES = {
     "git_c_validator",
     "commit_message_validator",
     "agent_output_guard",
-    "credential_check",
     "protected_files",
     "subagent_scope",
 }
 EXPECTED_PERMISSION_REQUEST_HOOK_NAMES = {"permission_request_logger"}
 EXPECTED_HOOK_NAMES = EXPECTED_PRE_TOOL_USE_HOOK_NAMES | EXPECTED_PERMISSION_REQUEST_HOOK_NAMES
 MAX_RECORD_BYTES = 4096
-VALID_DECISIONS = {"allow", "deny", "pass", "defer"}
+VALID_DECISIONS = {"deny", "pass"}
 
 # AI-attribution trailer assembled at runtime so the test source itself
 # does not contain the literal string (avoids tripping content scanners
@@ -163,6 +163,22 @@ def _bash_payload(command: str) -> dict[str, object]:
     }
 
 
+def _codex_bash_payload(command: str) -> dict[str, object]:
+    """A Bash PreToolUse payload with the extra fields Codex sends."""
+    return {
+        "session_id": "e2e",
+        "turn_id": "turn-e2e",
+        "transcript_path": None,
+        "cwd": "/tmp",
+        "hook_event_name": "PreToolUse",
+        "model": "gpt-e2e",
+        "permission_mode": "default",
+        "tool_name": "Bash",
+        "tool_use_id": "call-e2e",
+        "tool_input": {"command": command},
+    }
+
+
 def _read_payload(file_path: str) -> dict[str, object]:
     return {
         "session_id": "e2e",
@@ -184,8 +200,19 @@ def _edit_payload(file_path: str) -> dict[str, object]:
 CASES: list[tuple[str, str, dict[str, object], str]] = [
     # bash_command_validator
     ("benign ls", "bash_command_validator.py", _bash_payload("ls -la"), "passthrough"),
-    ("git add -A", "bash_command_validator.py", _bash_payload("git add -A"), "deny"),
+    (
+        "force push",
+        "bash_command_validator.py",
+        _bash_payload("git push --force origin main"),
+        "deny",
+    ),
     ("rm -rf root", "bash_command_validator.py", _bash_payload("rm -rf /"), "deny"),
+    (
+        "rm -rf root codex payload",
+        "bash_command_validator.py",
+        _codex_bash_payload("rm -rf /"),
+        "deny",
+    ),
     (
         "curl pipe shell",
         "bash_command_validator.py",
@@ -195,13 +222,13 @@ CASES: list[tuple[str, str, dict[str, object], str]] = [
     (
         "env -i bash",
         "bash_command_validator.py",
-        _bash_payload("env -i bash -c 'rm -rf /tmp/x'"),
+        _bash_payload("env -i bash -c 'rm -rf /'"),
         "deny",
     ),
     (
         "dollar paren substitution",
         "bash_command_validator.py",
-        _bash_payload("cat $(rm -rf /tmp/x)"),
+        _bash_payload("cat $(rm -rf /)"),
         "deny",
     ),
     (
@@ -211,8 +238,13 @@ CASES: list[tuple[str, str, dict[str, object], str]] = [
         "deny",
     ),
     # git_c_validator
-    ("git -C status", "git_c_validator.py", _bash_payload("git -C /repo status"), "allow"),
-    ("git -C commit", "git_c_validator.py", _bash_payload("git -C /repo commit"), "deny"),
+    ("git -C status", "git_c_validator.py", _bash_payload("git -C /repo status"), "passthrough"),
+    (
+        "git -C log --output",
+        "git_c_validator.py",
+        _bash_payload("git -C /repo log --output=/tmp/x"),
+        "deny",
+    ),
     # commit_message_validator
     (
         "AI commit msg",
@@ -429,10 +461,45 @@ def test_hook_behavior(  # noqa: PLR0913 -- pytest fixtures + matrix params unav
 
     if expected == "passthrough":
         assert stdout.strip() == "", f"expected no stdout, got: {stdout!r}"
+        assert rc == 0
         return
 
     actual = decision_from_stdout(stdout)
     assert actual == expected, f"expected {expected}, got {actual}; stdout={stdout!r}"
+    if expected == "deny":
+        # Codex reads only stderr on exit 2 and runs the call when it is empty,
+        # so a deny exits 2 and mirrors the stdout reason as stderr's last line.
+        # Last, not first: a retired-allowlist note can come before it.
+        assert rc == 2
+        reason = json.loads(stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        assert stderr.splitlines()[-1] == sanitize_for_stderr(reason, max_len=2000)
+
+
+@pytest.mark.parametrize(
+    ("hook_filename", "payload"),
+    [
+        pytest.param("bash_command_validator.py", _bash_payload("rm -rf /"), id="bash-validator"),
+        pytest.param(
+            "git_c_validator.py",
+            _bash_payload("git -C /repo log --output=/tmp/x"),
+            id="apply-decision",
+        ),
+    ],
+)
+def test_shadow_mode_deny_writes_nothing(
+    hook_filename: str,
+    payload: dict[str, object],
+    staged: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In shadow mode a would-be deny is only logged: exit 0, no stdout, no stderr reason."""
+    data_dir = tmp_path / "guard-home"
+    data_dir.mkdir()
+    (data_dir / "allowlist.json").write_text(json.dumps({"mode": "shadow"}))
+    monkeypatch.setenv("GUARD_DATA_DIR", str(data_dir))
+    rc, stdout, stderr = run_hook(staged, hook_filename, payload, tmp_path / "decisions.jsonl")
+    assert (rc, stdout, stderr) == (0, "", "")
 
 
 # ---------------------------------------------------------------------------
@@ -447,7 +514,7 @@ def test_jsonl_contract(staged: Path, log_path: Path) -> None:
     rc, _stdout, _stderr = run_hook(
         staged,
         "bash_command_validator.py",
-        _bash_payload("git add -A"),
+        _bash_payload("git push --force origin main"),
         log_path,
     )
     # Fix #7: deny path now exits 2.
