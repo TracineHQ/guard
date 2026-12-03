@@ -89,14 +89,16 @@ catalog.
 
 For `aws <service> <verb> [...]`:
 
-1. If the command contains an ALWAYS_DENY shape (pipe-to-shell,
-   glob-head, redirect to a block device), it is denied
-   regardless.
+1. If the command pipes into a shell or interpreter that reads its
+   program from stdin (`... | sh`, `... | python3`), feeds network
+   output to any shell or interpreter
+   (`aws s3 cp s3://b/k - | python3 tool.py`), or redirects into a
+   sensitive path (`> ~/.gitconfig`), it is denied regardless.
 2. If `(service, verb)` appears in `GUARD_ADMIN_ALLOW_VERBS`, it
-   is allowed.
+   passes.
 3. If `(service, verb)` is in the read-only catalog
    (`_AWS_READ_ONLY_VERBS_BY_SERVICE` in
-   `src/guard/hooks/_admin_specs.py`), it is allowed.
+   `src/guard/hooks/_admin_specs.py`), it passes.
 4. Otherwise it is denied.
 
 ### What gets excluded from the catalog
@@ -211,9 +213,7 @@ walks tokens after the CLI binary and classifies each `--flag`:
    `--output`, `--query`, `--max-results`, paging tokens).
 3. **Unknown** — long `--*` flags on neither list. Logged to the
    JSONL audit record under `unknown_flags: [...]` (flag name only,
-   never the value; capped at 8). In lockdown (`guard mode
-   lockdown`), presence of any unknown flag escalates an otherwise-allow
-   to DENY via `bash.admin_unknown_flag_strict`.
+   never the value; capped at 8). Never denied on their own.
 
 ### Forbidden subcommands
 
@@ -249,8 +249,8 @@ command line are.)
 
 ### Unknown-flag telemetry
 
-Every admin-CLI allow logs unrecognized `--*` flags to the JSONL
-audit trail. The data informs the next hardening pass — frequent
+Every admin-CLI command guard passes logs unrecognized `--*` flags to
+the JSONL audit trail. The data informs the next hardening pass: frequent
 benign flags get promoted to known-safe; suspicious ones get
 promoted to forbidden. Flag names only; values never leak to logs
 (fused `--token=BEARER` is captured as `--token` only).
@@ -292,8 +292,12 @@ operate on **path-as-signal**: every path-like token in any tool input is
 extracted and matched against a pattern set (filenames, extensions, and
 known sensitive directories). This catches direct reads, copy-source shadows
 (`cp`/`mv`/`dd`/`install`/`rsync`/`scp`/`tar c`), and symlinks via
-`realpath`. A reader whose argument is an unresolved `$VAR` passes. The following bypass classes are
-known and explicitly deferred:
+`realpath`. A reader whose argument is an unresolved `$VAR` passes.
+`credential_check` is off by default in 2.0.0: the plugin does not wire
+it, so a default install runs none of the credential matching described
+here, and the credential examples below apply only when it is wired by
+hand in `settings.json`. The following bypass classes are known and
+explicitly deferred:
 
 - **Glob obfuscation.** `cat ~/.a*/cre*` resolves to a credential file at
   shell-expansion time, but the literal token does not match the pattern
@@ -329,10 +333,8 @@ known and explicitly deferred:
 ## What guard is effective at
 
 - Honest mistakes (the dominant case in practice).
-- Surfacing prompt-injection attempts that ask the agent to read, copy, or
-  write credential-shaped or destructive paths.
-- Denying access across a wide universe of credential-shaped paths, reader
-  tools, and copy verbs, not just `cat ~/.aws/credentials`.
+- Surfacing prompt-injection attempts that ask the agent to run a
+  destructive command or write to a sensitive or protected path.
 - Blocking AI-attribution in commit messages and similar embarrassment
   leaks the agent would otherwise emit silently.
 

@@ -92,7 +92,6 @@ def test_skill_md_exists_with_frontmatter() -> None:
     [
         "bash_command_validator",
         "git_c_validator",
-        "credential_check",
         "commit_message_validator",
         "agent_output_guard",
         "subagent_scope",
@@ -105,6 +104,19 @@ def test_each_validator_referenced_in_hooks_json(hook_name: str) -> None:
     assert f"bin/run-hook {hook_name}" in raw, (
         f"{hook_name} exists in src/ but is not wired in hooks/hooks.json"
     )
+
+
+def test_credential_check_is_not_wired_in_hooks_json() -> None:
+    """credential_check is off by default in 2.0.0: no plugin hook command runs it."""
+    hooks = json.loads((REPO / "hooks" / "hooks.json").read_text())
+    commands = [
+        entry["command"]
+        for blocks in hooks["hooks"].values()
+        for block in blocks
+        for entry in block["hooks"]
+    ]
+    assert commands
+    assert not [c for c in commands if "run-hook credential_check" in c]
 
 
 def test_no_hook_command_outside_plugin_root() -> None:
