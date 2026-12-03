@@ -9,6 +9,8 @@ DO NOT use this pattern in production code -- it is the v1.2 bypass
 class that v1.3 closes. See docs/plan/strict-aws-allowlist/spec.md.
 """
 
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TracineHQ contributors
 # This module is NOT imported anywhere. It exists purely for semgrep.
 
 # Synthetic stand-in for src/guard/hooks/_admin_specs.py to keep

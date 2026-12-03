@@ -84,8 +84,10 @@ def test_project_file_is_ignored_and_reported_once(
     assert al.sources == (gdir / "allowlist.json",)
     err = capsys.readouterr().err
     assert err.splitlines() == [
-        f"guard: allowlist: project allowlist {project} is retired and ignored; "
-        "see guard's CHANGELOG"
+        (
+            f"guard: allowlist: project allowlist {project} is retired and ignored; "
+            "see guard's CHANGELOG"
+        )
     ]
     load_allowlist(cwd=cwd)
     assert capsys.readouterr().err == ""
@@ -137,8 +139,10 @@ def test_global_allow_commands_are_ignored_and_reported_once(
     assert not hasattr(al, "allow_commands")
     err = capsys.readouterr().err
     assert err.splitlines() == [
-        f"guard: allowlist: allow_commands in {gdir / 'allowlist.json'} is retired and "
-        "ignored; see guard's CHANGELOG"
+        (
+            f"guard: allowlist: allow_commands in {gdir / 'allowlist.json'} is retired and "
+            "ignored; see guard's CHANGELOG"
+        )
     ]
     load_allowlist(cwd=cwd)
     assert capsys.readouterr().err == ""

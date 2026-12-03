@@ -6,6 +6,9 @@ flag them. The test in tests/static/test_semgrep_rules.py runs
 semgrep on this file and asserts ZERO findings.
 """
 
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TracineHQ contributors
+
 
 def _strip_flags(tokens: list[str]) -> list[str]:
     """Drop flag-shaped tokens (legitimate use of .startswith)."""
