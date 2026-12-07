@@ -29,7 +29,7 @@ jobs:
     name: Cut ${{ inputs.version }}
     # Pinned to a specific plugins SHA per zizmor's unpinned-uses policy.
     # Bump this SHA when the reusable workflow changes (dependabot can manage).
-    uses: TracineHQ/plugins/.github/workflows/cut-release-reusable.yml@c40a1bb0fd477e7b972a30e58daa7afb38c3ed1e  # main as of 2026-05-24
+    uses: TracineHQ/plugins/.github/workflows/cut-release-reusable.yml@3c486705cf974b7d8dc50432e2b4b4aa2efc1221  # main as of 2026-12-07
     with:
       version: ${{ inputs.version }}
       target_repo: guard
