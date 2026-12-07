@@ -17,7 +17,10 @@ The manual checklist below is the operator-local fallback.
 
 - [ ] `main` is green: every required workflow on the commit you intend to
       tag is passing -- `CI`, `CodeQL`, `Scorecard`, `plugin-install`, and any
-      others listed under branch protection's required checks.
+      others listed under branch protection's required checks. Also check `macOS`
+      (`gh run list -R TracineHQ/guard -w macos.yml -c SHA --json conclusion -q '.[0].conclusion'`
+      prints `success`; if it is empty or `cancelled`,
+      `gh workflow run macos.yml -R TracineHQ/guard --ref main` and wait).
 - [ ] Working tree clean: `git status` shows nothing to commit.
 - [ ] `CHANGELOG.md` has a real `## [X.Y.Z] - YYYY-MM-DD` heading directly above
       `## [Unreleased]`. The entry covers user-facing notes under the relevant
@@ -62,7 +65,7 @@ The manual checklist below is the operator-local fallback.
 
       `detect-prerelease` -> `build` (sdist + wheel + sha256 manifest) ->
       `testpypi-publish` (OIDC to TestPyPI) -> `testpypi-smoke` (matrix:
-      py3.11 / 3.12 / 3.13 x ubuntu / macos, hash-pinned install, hook deny
+      py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos, hash-pinned install, hook deny
       payload test, full pytest re-run against the installed wheel) ->
       `pypi-publish` (production, OIDC, skipped for prereleases) ->
       `gh-release` (uploads `.whl` and `.tar.gz`, posts auto-generated notes).
@@ -90,8 +93,13 @@ TestPyPI publish + smoke still run, and `gh-release` still fires with the
 - [ ] Open the run under the **Release** workflow in GitHub Actions.
 - [ ] **Two environment approvals are required**, in order:
   - [ ] `TestPyPi` (before `testpypi-publish` runs). Approve it; the
-        `testpypi-smoke` matrix (6 jobs across py3.11 / 3.12 / 3.13 x ubuntu
-        / macos) gates everything downstream.
+        `testpypi-smoke` matrix (4 jobs: py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos)
+        gates everything downstream.
+  - If a macOS smoke cell is cancelled with 0 steps (runner starvation), run
+    `gh run rerun RUN_ID --failed -R TracineHQ/guard`. It re-queues only that
+    cell, then `pypi-publish` and `gh-release`. Never use Re-run all jobs on a
+    release run: it rebuilds and re-uploads to TestPyPI, which refuses a
+    filename it already has.
   - [ ] `PyPi` (before `pypi-publish` runs). Only reachable after smoke
         passes. Skipped automatically for prerelease tags.
 - [ ] Verify the release on [pypi.org/project/tracine-guard](https://pypi.org/project/tracine-guard/).
