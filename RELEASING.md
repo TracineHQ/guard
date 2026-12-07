@@ -12,12 +12,21 @@ actually being prepared. No `-dev0` suffix on `main` between releases.
 
 **Preferred path:** trigger the `Cut release` workflow from the Actions tab
 (`Actions -> Cut release -> Run workflow`, fill in `version=X.Y.Z`). It opens
-a PR with the file edits below; merge that PR and skip to section 2.
+a PR with the file edits below; merge that PR, run the `main` is green
+check below (including `macOS`), and skip to section 2.
 The manual checklist below is the operator-local fallback.
 
 - [ ] `main` is green: every required workflow on the commit you intend to
       tag is passing -- `CI`, `CodeQL`, `Scorecard`, `plugin-install`, and any
-      others listed under branch protection's required checks.
+      others listed under branch protection's required checks, plus `macOS`.
+      With SHA the full hash (`git rev-parse HEAD`),
+      `gh run list -R TracineHQ/guard -w macos.yml -c SHA --json databaseId,status,conclusion -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"'`
+      prints `RUN_ID completed success`. If it is `queued` or `in_progress`,
+      wait. If it is `cancelled` or `startup_failure`, or `failure` with a job
+      that ran 0 steps (no runner), run `gh run rerun RUN_ID -R TracineHQ/guard` and wait; a
+      rerun keeps the same commit. If it prints `null null null`, there is no
+      run: when SHA is main's head, run
+      `gh workflow run macos.yml -R TracineHQ/guard --ref main` and wait.
 - [ ] Working tree clean: `git status` shows nothing to commit.
 - [ ] `CHANGELOG.md` has a real `## [X.Y.Z] - YYYY-MM-DD` heading directly above
       `## [Unreleased]`. The entry covers user-facing notes under the relevant
@@ -62,7 +71,7 @@ The manual checklist below is the operator-local fallback.
 
       `detect-prerelease` -> `build` (sdist + wheel + sha256 manifest) ->
       `testpypi-publish` (OIDC to TestPyPI) -> `testpypi-smoke` (matrix:
-      py3.11 / 3.12 / 3.13 x ubuntu / macos, hash-pinned install, hook deny
+      py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos, hash-pinned install, hook deny
       payload test, full pytest re-run against the installed wheel) ->
       `pypi-publish` (production, OIDC, skipped for prereleases) ->
       `gh-release` (uploads `.whl` and `.tar.gz`, posts auto-generated notes).
@@ -90,8 +99,13 @@ TestPyPI publish + smoke still run, and `gh-release` still fires with the
 - [ ] Open the run under the **Release** workflow in GitHub Actions.
 - [ ] **Two environment approvals are required**, in order:
   - [ ] `TestPyPi` (before `testpypi-publish` runs). Approve it; the
-        `testpypi-smoke` matrix (6 jobs across py3.11 / 3.12 / 3.13 x ubuntu
-        / macos) gates everything downstream.
+        `testpypi-smoke` matrix (4 jobs: py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos)
+        gates everything downstream.
+      - If a macOS smoke cell gets no runner (cancelled or failed with 0
+        steps), run `gh run rerun RUN_ID --failed -R TracineHQ/guard`. It
+        re-queues only that cell, then `pypi-publish` and `gh-release`.
+        Never use Re-run all jobs on a release run: it rebuilds and
+        re-uploads to TestPyPI, which refuses a filename it already has.
   - [ ] `PyPi` (before `pypi-publish` runs). Only reachable after smoke
         passes. Skipped automatically for prerelease tags.
 - [ ] Verify the release on [pypi.org/project/tracine-guard](https://pypi.org/project/tracine-guard/).

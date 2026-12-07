@@ -1,0 +1,92 @@
+name: macOS
+
+# One macOS job, off the pull-request path. It runs on every push to main, by
+# hand, and on pull requests that touch platform-sensitive files. It is not a
+# required check and no other job needs it, so a starved macOS runner never
+# blocks a merge. GitHub abandons a job that gets no runner after 15 to 50
+# minutes; timeout-minutes bounds only the run itself.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/guard/hooks/protected_files.py'
+      - 'src/guard/hooks/credential_check.py'
+      - 'src/guard/hooks/agent_output_guard.py'
+      - 'src/guard/_safe_io.py'
+      - 'src/guard/_utils.py'
+      - 'bin/run-hook'
+      - 'hooks/hooks.json'
+      - 'tests/hooks/test_protected_files.py'
+      - 'tests/hooks/test_credential_check.py'
+      - 'tests/test_safe_io.py'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Pin Python version
+        run: uv python pin 3.13
+
+      - name: Install project deps
+        run: uv sync --all-extras
+
+      - name: Run tests
+        run: uv run pytest -q
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code  # zizmor: ignore[adhoc-packages] tests against the latest CLI on purpose
+
+      - run: claude --version
+
+      - name: Validate marketplace manifest
+        run: claude plugin validate ./.claude-plugin/marketplace.json
+
+      - name: Add this branch as a local marketplace
+        run: claude plugin marketplace add ./
+
+      - name: Install guard from local marketplace
+        run: claude plugin install guard@tracinehq
+
+      - name: Assert plugin loaded cleanly
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT=$(claude plugin list)
+          echo "$OUTPUT"
+          echo "$OUTPUT" | grep -q "guard@tracinehq" || { echo "FAIL: guard not in plugin list"; exit 1; }
+          if echo "$OUTPUT" | grep -q "failed to load"; then
+            echo "FAIL: guard reported 'failed to load'"
+            exit 1
+          fi
+          if echo "$OUTPUT" | grep -q "Status: ✘"; then
+            echo "FAIL: guard reported a non-enabled status"
+            exit 1
+          fi
+          echo "OK: guard installed from local manifest and enabled."

@@ -55,7 +55,7 @@ Standalone alternative (skip the catalog and install guard directly from this re
 
 - Claude Code v2.0.0+ (plugins entered public beta on 2025-10-09)
 - Python 3.11+ available on `python3` PATH (no third-party dependencies)
-- POSIX shell environment (Linux, macOS, WSL). Windows is not supported. The matchers target POSIX shell shapes (`rm -rf`, `cat ~/.aws/credentials`, process substitution) and offer no meaningful protection against PowerShell or `cmd.exe` equivalents. CI runs on `ubuntu-latest` and `macos-latest`.
+- POSIX shell environment (Linux, macOS, WSL). Windows is not supported. The matchers target POSIX shell shapes (`rm -rf`, `cat ~/.aws/credentials`, process substitution) and offer no meaningful protection against PowerShell or `cmd.exe` equivalents. CI runs `ubuntu-latest` on every PR. One macOS job runs on pull requests that touch platform-sensitive files, on every push to main, and in the release smoke.
 
 ### Optional: power-user CLI
 
