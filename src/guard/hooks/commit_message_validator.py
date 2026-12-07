@@ -308,55 +308,6 @@ def _is_opaque_token(token: str) -> bool:
     return bool(_OPAQUE_TOKEN_RE.match(token))
 
 
-def _extract_file_flag_path(command: str) -> str | None:
-    """Return the path argument to ``-F`` / ``--file=`` / ``-F=`` / ``-F-``.
-
-    Goes through the shared tokenization pipeline so escaped paths, embedded
-    spaces, and chained-command shapes are handled identically to message
-    extraction. Returns ``None`` if the command can't be tokenized; the
-    unparsable case is handled separately in ``decide`` (deny with a
-    dedicated reason).
-    """
-    tokens = _safe_tokenize(command)
-    if tokens is None:
-        return None
-    commit_idx = _find_git_commit_index(tokens)
-    if commit_idx is None:
-        return None
-    i = commit_idx + 1
-    while i < len(tokens):
-        path, i = _read_file_flag_value(tokens, i)
-        if path is not None:
-            return path
-    return None
-
-
-def _extract_all_messages(command: str) -> list[str]:
-    """Return every ``-m`` / ``--message`` payload in ``command``.
-
-    Token-based: ``shlex.split`` resolves shell quoting once, then we walk the
-    token list collecting message values. Multi-``-m`` (``git commit -m "fix"
-    -m "Co-Authored-By: …"``), escaped quotes inside the message body, no-space
-    ``-m"msg"``, combined ``-am "msg"``, and ``--message=`` / ``--message ``
-    are all handled by the shell parser instead of regex backtracking. Returns
-    an empty list if the command can't be tokenized (``decide`` handles the
-    unparsable case separately as a deny).
-    """
-    tokens = _safe_tokenize(command)
-    if tokens is None:
-        return []
-    commit_idx = _find_git_commit_index(tokens)
-    if commit_idx is None:
-        return []
-    messages: list[str] = []
-    i = commit_idx + 1
-    while i < len(tokens):
-        msg, i = _read_message_flag_value(tokens, i)
-        if msg is not None:
-            messages.append(msg)
-    return messages
-
-
 def extract_commit_message(command: str, cwd: str | None = None) -> str | None:
     """Extract the commit message from a ``git commit`` command string.
 

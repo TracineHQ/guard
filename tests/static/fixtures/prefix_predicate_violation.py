@@ -6,7 +6,7 @@ defining a prefix-based read-only predicate. The semgrep rules in
 tests/static/test_semgrep_rules.py asserts the violation is caught.
 
 DO NOT use this pattern in production code -- it is the v1.2 bypass
-class that v1.3 closes. See docs/plan/strict-aws-allowlist/spec.md.
+class that v1.3 closes.
 """
 
 # SPDX-License-Identifier: Apache-2.0
