@@ -8,10 +8,6 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- macOS CI moved off the pull-request path. One macOS job runs on every push to
-  main, by hand, and on pull requests that touch platform-sensitive files. The
-  release smoke keeps one macOS cell. This cuts CI cost and avoids merges
-  waiting on macOS runners.
 - **Breaking:** guard denies or gives no decision, the same in every
   permission mode. It no longer returns `allow`, so no call it sees skips
   Claude Code's permission step or auto mode's classifier, and Claude Code's
@@ -125,6 +121,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   file no longer replaces your environment variable.
 - Deny reasons offer `guard allowlist disable-rule <rule_id>` as the only
   override. The protected-files deny for guard's code offers none.
+- macOS CI moved off the pull-request path. One macOS job runs on every push to
+  main, by hand, and on pull requests that touch platform-sensitive files. The
+  release smoke keeps one macOS cell. This cuts CI cost and avoids merges
+  waiting on macOS runners.
 
 ### Removed
 

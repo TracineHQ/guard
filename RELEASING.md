@@ -12,15 +12,21 @@ actually being prepared. No `-dev0` suffix on `main` between releases.
 
 **Preferred path:** trigger the `Cut release` workflow from the Actions tab
 (`Actions -> Cut release -> Run workflow`, fill in `version=X.Y.Z`). It opens
-a PR with the file edits below; merge that PR and skip to section 2.
+a PR with the file edits below; merge that PR, confirm the `main` is green
+item below (including `macOS`), and skip to section 2.
 The manual checklist below is the operator-local fallback.
 
 - [ ] `main` is green: every required workflow on the commit you intend to
       tag is passing -- `CI`, `CodeQL`, `Scorecard`, `plugin-install`, and any
-      others listed under branch protection's required checks. Also check `macOS`
-      (`gh run list -R TracineHQ/guard -w macos.yml -c SHA --json conclusion -q '.[0].conclusion'`
-      prints `success`; if it is empty or `cancelled`,
-      `gh workflow run macos.yml -R TracineHQ/guard --ref main` and wait).
+      others listed under branch protection's required checks, plus `macOS`.
+      With SHA the full hash (`git rev-parse HEAD`),
+      `gh run list -R TracineHQ/guard -w macos.yml -c SHA --json databaseId,status,conclusion -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"'`
+      prints `RUN_ID completed success`. If it is `queued` or `in_progress`,
+      wait. If it is `cancelled`, or `failure` with a job that ran 0 steps
+      (no runner), run `gh run rerun RUN_ID -R TracineHQ/guard` and wait; a
+      rerun keeps the same commit. If it prints `null null null`, there is no
+      run: when SHA is main's head, run
+      `gh workflow run macos.yml -R TracineHQ/guard --ref main` and wait.
 - [ ] Working tree clean: `git status` shows nothing to commit.
 - [ ] `CHANGELOG.md` has a real `## [X.Y.Z] - YYYY-MM-DD` heading directly above
       `## [Unreleased]`. The entry covers user-facing notes under the relevant
@@ -95,11 +101,11 @@ TestPyPI publish + smoke still run, and `gh-release` still fires with the
   - [ ] `TestPyPi` (before `testpypi-publish` runs). Approve it; the
         `testpypi-smoke` matrix (4 jobs: py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos)
         gates everything downstream.
-  - If a macOS smoke cell is cancelled with 0 steps (runner starvation), run
-    `gh run rerun RUN_ID --failed -R TracineHQ/guard`. It re-queues only that
-    cell, then `pypi-publish` and `gh-release`. Never use Re-run all jobs on a
-    release run: it rebuilds and re-uploads to TestPyPI, which refuses a
-    filename it already has.
+        - If a macOS smoke cell gets no runner (cancelled or failed with 0
+          steps), run `gh run rerun RUN_ID --failed -R TracineHQ/guard`. It
+          re-queues only that cell, then `pypi-publish` and `gh-release`.
+          Never use Re-run all jobs on a release run: it rebuilds and
+          re-uploads to TestPyPI, which refuses a filename it already has.
   - [ ] `PyPi` (before `pypi-publish` runs). Only reachable after smoke
         passes. Skipped automatically for prerelease tags.
 - [ ] Verify the release on [pypi.org/project/tracine-guard](https://pypi.org/project/tracine-guard/).
