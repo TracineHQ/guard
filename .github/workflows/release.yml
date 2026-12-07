@@ -317,12 +317,12 @@ jobs:
   gh-release:
     name: Create GitHub release
     needs: [tested-on-main, pypi-publish, testpypi-smoke, detect-prerelease]
-    # Run for both stable and prerelease tags. For prerelease tags
-    # `pypi-publish` is skipped (gated by detect-prerelease), so accept
-    # `success` OR `skipped` on that dependency. testpypi-smoke must
-    # always have succeeded — that's the gate that proves the artifacts
-    # are sane. always() would let this job run after a failed need, so
-    # the tag and tested-on-main checks are spelled out here.
+    # Run for both stable and prerelease tags. detect-prerelease must
+    # succeed. pypi-publish must succeed, except on a prerelease tag, where
+    # it is skipped by design. testpypi-smoke must always have succeeded:
+    # that's the gate that proves the artifacts are sane. always() would
+    # let this job run after a failed need, so every check is spelled out
+    # here, including the tag and tested-on-main.
     if: |
       always() &&
       github.ref_type == 'tag' &&
