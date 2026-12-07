@@ -327,8 +327,11 @@ jobs:
       always() &&
       github.ref_type == 'tag' &&
       needs.tested-on-main.result == 'success' &&
+      needs.detect-prerelease.result == 'success' &&
       needs.testpypi-smoke.result == 'success' &&
-      (needs.pypi-publish.result == 'success' || needs.pypi-publish.result == 'skipped')
+      (needs.pypi-publish.result == 'success' ||
+      (needs.pypi-publish.result == 'skipped' &&
+      needs.detect-prerelease.outputs.is_prerelease == 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: write  # required to create the release

@@ -12,8 +12,9 @@ actually being prepared. No `-dev0` suffix on `main` between releases.
 
 **Preferred path:** trigger the `Cut release` workflow from the Actions tab
 (`Actions -> Cut release -> Run workflow`, fill in `version=X.Y.Z`). It opens
-a PR with the file edits below; merge that PR, run the `main` is green
-check below (including `macOS`), and skip to section 2.
+a PR with the file edits below; wait for the Release workflow run on that PR
+to pass (`detect-prerelease` and `build` green, the rest skipped), merge it,
+run the `main` is green check below (including `macOS`), and skip to section 2.
 The manual checklist below is the operator-local fallback.
 
 - [ ] `main` is green: every required workflow on the commit you intend to
@@ -27,6 +28,9 @@ The manual checklist below is the operator-local fallback.
       rerun keeps the same commit. If it prints `null null null`, there is no
       run: when SHA is main's head, run
       `gh workflow run macos.yml -R TracineHQ/guard --ref main` and wait.
+- [ ] The Release workflow has a green `pull_request` run since the last change
+      to `release.yml` (the `Cut release` PR's run counts):
+      `gh run list -R TracineHQ/guard -w release.yml -e pull_request -L 1 --json conclusion,headBranch`
 - [ ] Working tree clean: `git status` shows nothing to commit.
 - [ ] `CHANGELOG.md` has a real `## [X.Y.Z] - YYYY-MM-DD` heading directly above
       `## [Unreleased]`. The entry covers user-facing notes under the relevant
@@ -81,9 +85,13 @@ The manual checklist below is the operator-local fallback.
       `testpypi-publish`, `pypi-publish` and `gh-release` need
       `tested-on-main`. If it fails because `ci.yml` has not finished on the
       tagged commit, wait for that run to pass, then
-      `gh run rerun RUN_ID --failed -R TracineHQ/guard`.
+      `gh run rerun RUN_ID --failed -R TracineHQ/guard`. If that `ci.yml` run was
+      cancelled by a later push to `main`, rerun it first
+      (`gh run rerun CI_RUN_ID -R TracineHQ/guard`), wait for it to pass, then
+      rerun the release run with `--failed`. Better: tag main's head after its
+      CI passes.
 
-- [ ] The same workflow runs on a pull request that touches `release.yml`,
+The same workflow runs on a pull request that touches `release.yml`,
       `pyproject.toml` or `uv.lock`, which includes the `Cut release` PR. On a
       pull request only `detect-prerelease` and `build` run (the tag version
       check is skipped). `tested-on-main`, both publish jobs and `gh-release`
@@ -111,10 +119,10 @@ TestPyPI publish + smoke still run, and `gh-release` still fires with the
 ## 3. Post-tag verification
 
 - [ ] Open the run under the **Release** workflow in GitHub Actions.
-- [ ] **Two environment approvals are required**, in order:
-  - [ ] `TestPyPi` (before `testpypi-publish` runs). Approve it; the
-        `testpypi-smoke` matrix (4 jobs: py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos)
-        gates everything downstream.
+- [ ] **Only `PyPi` needs an approval.** `TestPyPi` has no required reviewers:
+  - [ ] `testpypi-publish` starts on its own once `tested-on-main` and `build`
+        pass. The `testpypi-smoke` matrix (4 jobs: py3.11 / 3.12 / 3.13 on
+        ubuntu, 3.13 on macos) gates everything downstream.
       - If a macOS smoke cell gets no runner (cancelled or failed with 0
         steps), run `gh run rerun RUN_ID --failed -R TracineHQ/guard`. It
         re-queues only that cell, then `pypi-publish` and `gh-release`.
