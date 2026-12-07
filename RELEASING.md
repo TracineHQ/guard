@@ -69,12 +69,26 @@ The manual checklist below is the operator-local fallback.
 - [ ] The release workflow (`.github/workflows/release.yml`) fires on tag push
       matching `v[0-9]*.[0-9]*.[0-9]*`. Pipeline:
 
-      `detect-prerelease` -> `build` (sdist + wheel + sha256 manifest) ->
+      `tested-on-main` (the tagged commit is on `main` and `ci.yml` has a
+      successful push run on it), `detect-prerelease` and `build` (sdist +
+      wheel + sha256 manifest) ->
       `testpypi-publish` (OIDC to TestPyPI) -> `testpypi-smoke` (matrix:
       py3.11 / 3.12 / 3.13 on ubuntu, 3.13 on macos, hash-pinned install, hook deny
       payload test, full pytest re-run against the installed wheel) ->
       `pypi-publish` (production, OIDC, skipped for prereleases) ->
       `gh-release` (uploads `.whl` and `.tar.gz`, posts auto-generated notes).
+
+      `testpypi-publish`, `pypi-publish` and `gh-release` need
+      `tested-on-main`. If it fails because `ci.yml` has not finished on the
+      tagged commit, wait for that run to pass, then
+      `gh run rerun RUN_ID --failed -R TracineHQ/guard`.
+
+- [ ] The same workflow runs on a pull request that touches `release.yml`,
+      `pyproject.toml` or `uv.lock`, which includes the `Cut release` PR. On a
+      pull request only `detect-prerelease` and `build` run (the tag version
+      check is skipped). `tested-on-main`, both publish jobs and `gh-release`
+      run only on a tag, and `testpypi-smoke` skips with `testpypi-publish`. A
+      pull request run with those jobs skipped is green.
 
 - [ ] **Release notes come from `gh release create --generate-notes`** (the PR
       and commit list since the previous tag). They do NOT come from

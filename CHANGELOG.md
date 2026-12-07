@@ -125,6 +125,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   main, by hand, and on pull requests that touch platform-sensitive files. The
   release smoke keeps one macOS cell. This cuts CI cost and avoids merges
   waiting on macOS runners.
+- The release workflow also runs on pull requests that touch it,
+  `pyproject.toml` or `uv.lock`. There it only detects the prerelease flag and
+  builds; every publish and release job runs only on a tag. A tag publishes
+  only when its commit is on `main` and `ci.yml` passed on it.
 
 ### Removed
 
