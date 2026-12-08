@@ -45,7 +45,10 @@ This is equivalent to:
 
 ```
 uv run ruff check .
+uv run ruff format --check .
 uv run mypy src/
+uv run vulture
+uv run guard corpus
 uv run pytest
 ```
 

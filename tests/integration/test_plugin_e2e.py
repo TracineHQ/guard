@@ -442,11 +442,10 @@ def test_hook_commands_resolve_to_real_files(staged: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("description", "hook_filename", "payload", "expected"),
-    [pytest.param(d, h, p, e, id=d) for d, h, p, e in CASES],
+    ("hook_filename", "payload", "expected"),
+    [pytest.param(h, p, e, id=d) for d, h, p, e in CASES],
 )
-def test_hook_behavior(  # noqa: PLR0913, PLR0917 -- pytest fixtures + matrix params unavoidable
-    description: str,
+def test_hook_behavior(
     hook_filename: str,
     payload: dict[str, object],
     expected: str,

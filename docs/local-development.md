@@ -44,7 +44,7 @@ shows what is installed; `which guard` shows the linked path.
 ```bash
 guard corpus          # adjudicate every tests/corpus/*.jsonl fixture (strict-safe)
 just test             # full pytest suite (uv run pytest, from the repo root)
-just check            # lint + typecheck + test
+just check            # lint + typecheck + vulture + corpus + test
 ```
 
 `guard corpus` is the fast behavioral fence: it runs every fixture command

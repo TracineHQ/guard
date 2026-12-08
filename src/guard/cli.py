@@ -62,7 +62,7 @@ from guard.allowlist import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
     from guard._corpus import CorpusReport
 
@@ -845,16 +845,13 @@ def _test_specs(command: str) -> Iterable[dict[str, Any]]:
         # Tolerate both decide-shapes: modern (nested ``hookSpecificOutput``)
         # and legacy (flat ``permissionDecision``). Hooks predate the
         # envelope standard; some still return the legacy shape.
-        hso = envelope.get("hookSpecificOutput") if isinstance(envelope, dict) else None
+        hso = envelope.get("hookSpecificOutput")
         if isinstance(hso, dict):
             decision = hso.get("permissionDecision", "?")
             reason = hso.get("permissionDecisionReason", "")
-        elif isinstance(envelope, dict):
+        else:
             decision = envelope.get("permissionDecision", "?")
             reason = envelope.get("permissionDecisionReason", "")
-        else:
-            decision = "?"
-            reason = ""
         yield {
             "hook_id": spec.id,
             "decision": decision,
@@ -1067,9 +1064,9 @@ def cmd_allowlist_enable_rule(rule_id: str) -> tuple[dict[str, Any], str]:
     return payload, f"disable_rules: {rule_id} {verb} ({path})\n"
 
 
-_ALLOWLIST_DISPATCH: dict[str, str] = {
-    "list": "cmd_allowlist_list",
-    "rules": "cmd_allowlist_rules",
+_ALLOWLIST_DISPATCH: dict[str, Callable[[], tuple[dict[str, Any], str]]] = {
+    "list": cmd_allowlist_list,
+    "rules": cmd_allowlist_rules,
 }
 
 
@@ -1079,8 +1076,7 @@ def _dispatch_allowlist(
     """Dispatch the ``guard allowlist <sub>`` subcommands. ``None`` means help-shown."""
     allow_cmd = getattr(args, "allow_cmd", None)
     if allow_cmd in _ALLOWLIST_DISPATCH:
-        fn = globals()[_ALLOWLIST_DISPATCH[allow_cmd]]
-        return fn()  # type: ignore[no-any-return]  # -- globals() dispatch erases return type
+        return _ALLOWLIST_DISPATCH[allow_cmd]()
     if allow_cmd == "disable-rule":
         return cmd_allowlist_disable_rule(args.rule_id)
     if allow_cmd == "enable-rule":
