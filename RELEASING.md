@@ -294,9 +294,10 @@ build.
 
 - `.github/build-constraints.in` names the hatchling version.
   `.github/build-constraints.txt` is generated from it with hashes.
-- Dependabot's `uv` updates keep both files current, with the same 7-day
-  cooldown as other dependencies. A pull request that changes the `.txt` runs
-  the release `build` job.
+- Dependabot's `uv` entry scans `.github/`, so it is expected to propose
+  hatchling bumps there with the same 7-day cooldown as other dependencies.
+  The other pins only move with a hatchling bump or a security update. A pull
+  request that changes the `.txt` runs the release `build` job.
 - To change it by hand, edit the `.in`, then rerun the `uv pip compile`
   command in the `.txt` header from the repo root. `exclude-newer` in
   `pyproject.toml` keeps every version at least 7 days old.

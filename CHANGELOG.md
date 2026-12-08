@@ -135,7 +135,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Release and CI builds pin the build backend. `uv build` runs with
   `.github/build-constraints.txt`, which holds an exact version and hash for
   hatchling and every package it needs, so a release no longer takes whatever
-  hatchling resolves at tag time, unchecked. Dependabot keeps the file current.
+  hatchling resolves at tag time, unchecked.
   `pyproject.toml` now asks for `hatchling>=1.27`, the first version that
   writes this project's license metadata; building the sdist still works with
   any newer hatchling.
