@@ -129,6 +129,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   `pyproject.toml` or `uv.lock`. There it only detects the prerelease flag and
   builds; every publish and release job runs only on a tag. A tag publishes
   only when its commit is on `main` and `ci.yml` passed on it.
+- Every release job after the build downloads the build's artifact by its ID,
+  so a later job cannot replace the files that get published.
 
 ### Removed
 
