@@ -63,7 +63,7 @@ jobs:
           node-version: '24'
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code  # zizmor: ignore[adhoc-packages] tests against the latest CLI on purpose
+        run: npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code  # zizmor: ignore[adhoc-packages] tests against the latest CLI on purpose
 
       - run: claude --version
 
