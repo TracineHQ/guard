@@ -159,12 +159,30 @@ pydocstyle.convention = "google"
 python_version = "3.11"
 strict = true
 files = ["src/guard"]
+warn_unreachable = true
+enable_error_code = [
+  "redundant-self",
+  "possibly-undefined",
+  "truthy-bool",
+  "truthy-iterable",
+  "unused-awaitable",
+  "ignore-without-code",
+  "unimported-reveal",
+]
+
+# credential_check.py:350 is held for edit; drop this override once it can change.
+[[tool.mypy.overrides]]
+module = "guard.hooks.credential_check"
+warn_unreachable = false
 
 [tool.vulture]
-paths = ["src/guard", "tests", "vulture_whitelist.py"]
-exclude = []
-min_confidence = 80
+paths = ["src/guard", "tests"]
+exclude = ["tests/static/fixtures/"]
+min_confidence = 60
 ignore_decorators = ["@pytest.fixture", "@pytest.mark.parametrize"]
+# protected_files.py:458 _split_commands is dead but that file is held. Delete the
+# function and this entry when it is editable.
+ignore_names = ["_split_commands"]
 
 [tool.bandit]
 exclude_dirs = ["tests", "dist", "build"]

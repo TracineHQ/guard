@@ -1,6 +1,18 @@
 fail_fast: true
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-toml
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
   - repo: https://github.com/Yelp/detect-secrets
     rev: v1.5.0
     hooks:
@@ -10,7 +22,7 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
   - repo: local
@@ -28,11 +40,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(tests/corpus/.*\.jsonl|src/guard/(hooks/bash_command_validator|registry|_corpus)\.py)$
-  - repo: https://github.com/jendrikseipp/vulture
-    rev: v2.16
+  - repo: local
     hooks:
       - id: vulture
-        args: ["--min-confidence=80", "src/guard", "tests", "vulture_whitelist.py"]
+        name: vulture (dead-code scan)
+        entry: uv run vulture
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
@@ -41,6 +57,12 @@ repos:
     rev: v1.46.0
     hooks:
       - id: typos
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        files: ^\.github/workflows/.*\.ya?ml$
+        stages: [pre-push]
   - repo: local
     hooks:
       - id: pytest-on-push
@@ -51,20 +73,13 @@ repos:
         stages: [pre-push]
       - id: bandit-on-push
         name: bandit (security lint)
-        entry: uv run --with bandit bandit -c pyproject.toml -r src/
+        entry: uv run --with bandit==1.9.4 bandit -c pyproject.toml -r src/
         language: system
         pass_filenames: false
         stages: [pre-push]
-      - id: zizmor-on-push
-        name: zizmor (workflow audit)
-        entry: uv run --with zizmor zizmor .
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-        files: ^\.github/workflows/.*\.ya?ml$
       - id: semgrep-hook-rules
         name: semgrep (hook rules)
-        entry: uv run --with semgrep semgrep scan --error
+        entry: uv run --with semgrep==1.187.0 semgrep scan --error
           --config .semgrep/rules/no-prefix-predicate-in-readonly.yml
           --config .semgrep/rules/no-startswith-in-predicate-field.yml
           src/guard/hooks/
@@ -74,7 +89,7 @@ repos:
         files: ^src/guard/hooks/.*\.py$
       - id: semgrep-test-hygiene
         name: semgrep (test hygiene, ERROR-only)
-        entry: uv run --with semgrep semgrep scan --error --severity ERROR
+        entry: uv run --with semgrep==1.187.0 semgrep scan --error --severity ERROR
           --config .semgrep/rules/test-hygiene.yml tests/
         language: system
         pass_filenames: false
@@ -82,7 +97,7 @@ repos:
         files: ^tests/.*\.py$
       - id: semgrep-no-bare-noqa
         name: semgrep (no bare noqa/type:ignore/nosec)
-        entry: uv run --with semgrep semgrep scan --error
+        entry: uv run --with semgrep==1.187.0 semgrep scan --error
           --config .semgrep/rules/no-bare-noqa.yml
           src/ tests/
         language: system

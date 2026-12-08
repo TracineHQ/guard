@@ -71,10 +71,6 @@ def _base_argv(spec: AdminCliSpec) -> list[str]:
     return [spec.cli_name, *verb]
 
 
-def _spec_by_name(name: str) -> AdminCliSpec:
-    return next(s for s in ADMIN_CLI_SPECS if s.cli_name == name)
-
-
 # --------------------------------------------------------------------------
 # Cell derivation (collection time)
 # --------------------------------------------------------------------------

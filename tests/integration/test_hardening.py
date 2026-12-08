@@ -21,7 +21,6 @@ from tests._helpers import decision_from_stdout as _decision
 from tests._helpers import run_hook
 
 HOOK = REPO / "src" / "guard" / "hooks" / "bash_command_validator.py"
-PROTECTED = REPO / "src" / "guard" / "hooks" / "protected_files.py"
 COMMIT_MSG_HOOK = REPO / "src" / "guard" / "hooks" / "commit_message_validator.py"
 
 

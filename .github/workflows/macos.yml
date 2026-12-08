@@ -44,6 +44,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
 
@@ -51,14 +53,14 @@ jobs:
         run: uv python pin 3.13
 
       - name: Install project deps
-        run: uv sync --all-extras
+        run: uv sync --locked --all-extras
 
       - name: Run tests
         run: uv run pytest -q
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code  # zizmor: ignore[adhoc-packages] tests against the latest CLI on purpose

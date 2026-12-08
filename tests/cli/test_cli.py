@@ -384,9 +384,8 @@ def log_with_permission_requests(decision_log_env: Path) -> Path:
     return decision_log_env
 
 
-def test_noisy_includes_permission_requests_by_default(
-    log_with_permission_requests: Path,
-) -> None:
+@pytest.mark.usefixtures("log_with_permission_requests")
+def test_noisy_includes_permission_requests_by_default() -> None:
     from guard.cli import cmd_noisy
 
     payload, pretty = cmd_noisy(timedelta(days=7), limit=10)
@@ -403,7 +402,8 @@ def test_noisy_includes_permission_requests_by_default(
     assert "permission_request" in pretty
 
 
-def test_noisy_no_prompts_flag_excludes_them(log_with_permission_requests: Path) -> None:
+@pytest.mark.usefixtures("log_with_permission_requests")
+def test_noisy_no_prompts_flag_excludes_them() -> None:
     from guard.cli import cmd_noisy
 
     payload, _ = cmd_noisy(timedelta(days=7), limit=10, include_prompts=False)
@@ -995,7 +995,7 @@ def test_dispatch_allowlist_enable_rule_via_main(tmp_path: Path, cli_homes: Path
 
 
 def test_dispatch_allowlist_no_subcommand_shows_help(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``guard allowlist`` (no sub) falls through to the help branch in _dispatch_allowlist."""
     from guard import cli

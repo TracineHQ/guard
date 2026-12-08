@@ -43,7 +43,7 @@ The manual checklist below is the operator-local fallback.
       `metadata.version` both match `X.Y.Z`.
 - [ ] Version-consistency test passes:
       `uv run pytest tests/test_version_consistency.py`.
-- [ ] Full local check is clean: `just check` (ruff + mypy + pytest). For
+- [ ] Full local check is clean: `just check` (ruff + mypy + vulture + corpus + pytest). For
       coverage, run `just test-cov` separately.
 - [ ] Local wheel build reports the right CLI version:
 

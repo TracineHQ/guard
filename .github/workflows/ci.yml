@@ -23,14 +23,16 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Install Claude Code CLI
         run: npm install -g @anthropic-ai/claude-code  # zizmor: ignore[adhoc-packages] tests against the latest CLI on purpose
       - name: Validate plugin (walks command frontmatter)
@@ -45,9 +47,11 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - run: uv run mypy src/
 
   corpus:
@@ -59,9 +63,11 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - name: Adjudicate every tests/corpus/*.jsonl fixture through decide()
         run: uv run guard corpus
 
@@ -79,15 +85,15 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Pin Python version
         run: uv python pin ${{ matrix.python }}
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - name: Run tests with coverage
         run: uv run pytest --cov --cov-report=term-missing
-      - name: E2E plugin install smoke test
-        run: uv run pytest tests/integration/test_plugin_e2e.py -v
 
   build:
     name: Build distribution
@@ -98,6 +104,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Build wheel and sdist
@@ -349,9 +357,11 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - name: Run detect-secrets via pre-commit
         run: uv run pre-commit run detect-secrets --all-files
 
@@ -364,10 +374,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Run bandit
-        run: uv run --with bandit bandit -c pyproject.toml -r src/
+        run: uv run --with bandit==1.9.4 bandit -c pyproject.toml -r src/
 
   semgrep:
     name: Semgrep static analysis
@@ -378,21 +390,25 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Run semgrep (hook rules, block on error)
         run: |
-          uv run --with semgrep semgrep scan --error \
+          uv run --with semgrep==1.187.0 semgrep scan --error \
             --config .semgrep/rules/no-prefix-predicate-in-readonly.yml \
             --config .semgrep/rules/no-startswith-in-predicate-field.yml \
             src/guard/hooks/
       - name: Run semgrep (test-hygiene rules, block on ERROR-severity only)
-        run: uv run --with semgrep semgrep scan --error --severity ERROR --config .semgrep/rules/test-hygiene.yml tests/
+        run: uv run --with semgrep==1.187.0 semgrep scan --error --severity ERROR --config .semgrep/rules/test-hygiene.yml tests/
       - name: Run semgrep (no bare noqa/type-ignore/nosec, block on warning)
-        run: uv run --with semgrep semgrep scan --error --config .semgrep/rules/no-bare-noqa.yml src/ tests/
+        run: uv run --with semgrep==1.187.0 semgrep scan --error --config .semgrep/rules/no-bare-noqa.yml src/ tests/
+      - name: Run semgrep rule tests
+        run: uv run --locked --extra dev --with semgrep==1.187.0 pytest tests/static -n 0
 
   vulture:
-    name: Dead-code sweep
+    name: Vulture dead-code scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -400,10 +416,13 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
+      - run: uv sync --locked --extra dev
       - name: Run vulture
-        run: uv run --with vulture vulture src/guard tests vulture_whitelist.py --min-confidence 80
+        run: uv run vulture
 
   pip-audit:
     name: Audit dependencies for CVEs
@@ -414,12 +433,14 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          version: latest-known
+          require-checksums: true
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Export requirements
         run: uv export --format requirements-txt --no-hashes --no-emit-project --extra dev > requirements-audit.txt
       - name: Run pip-audit
-        run: uv run --with pip-audit pip-audit -r requirements-audit.txt --strict
+        run: uv run --with pip-audit==2.10.1 pip-audit -r requirements-audit.txt --strict
 
   zizmor:
     name: Workflow security audit
@@ -446,3 +467,33 @@ jobs:
         with:
           fix: false
           skip_push: true
+
+  ci-ok:
+    if: always()
+    needs:
+      - lint
+      - typecheck
+      - corpus
+      - test
+      - build
+      - install-smoke
+      - detect-secrets
+      - bandit
+      - semgrep
+      - vulture
+      - pip-audit
+      - zizmor
+      - pinact
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "A required job finished with result: $r"
+              exit 1
+            fi
+          done
