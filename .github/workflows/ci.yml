@@ -109,7 +109,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Build wheel and sdist
-        run: uv build
+        # Same pinned, hashed build backend as release.yml.
+        run: uv build --build-constraint .github/build-constraints.txt --require-hashes
       - name: List artifacts
         run: ls -la dist/
       - name: Verify hook modules are bundled in the wheel

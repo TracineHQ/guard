@@ -45,10 +45,12 @@ The manual checklist below is the operator-local fallback.
       `uv run pytest tests/test_version_consistency.py`.
 - [ ] Full local check is clean: `just check` (ruff + mypy + vulture + corpus + pytest). For
       coverage, run `just test-cov` separately.
-- [ ] Local wheel build reports the right CLI version:
+- [ ] Local wheel build reports the right CLI version. Build the way
+      `release.yml` does, with the pinned build backend (see
+      [Build backend pin](#build-backend-pin)):
 
       ```bash
-      uv build
+      uv build --build-constraint .github/build-constraints.txt --require-hashes
       uv tool install ./dist/tracine_guard-X.Y.Z-*.whl --reinstall
       guard --version    # expect: guard X.Y.Z
       uv tool uninstall guard
@@ -92,7 +94,8 @@ The manual checklist below is the operator-local fallback.
       CI passes.
 
 The same workflow runs on a pull request that touches `release.yml`,
-      `pyproject.toml` or `uv.lock`, which includes the `Cut release` PR. On a
+      `.github/build-constraints.txt`, `pyproject.toml` or `uv.lock`, which
+      includes the `Cut release` PR. On a
       pull request only `detect-prerelease` and `build` run (the tag version
       check is skipped). `tested-on-main`, both publish jobs and `gh-release`
       run only on a tag, and `testpypi-smoke` skips with `testpypi-publish`. A
@@ -278,6 +281,26 @@ If `X.Y.Z` ships with a critical bug after PyPI publish:
   4. Run section 1 in full, then section 2 with the new tag.
 - [ ] After the fix is live on PyPI, optionally update the yanked release's
       yank reason via the PyPI UI to point at the replacement version.
+
+## Build backend pin
+
+`pyproject.toml` asks for `hatchling>=1.27`, so anyone who builds the sdist
+can use a newer hatchling. Release builds don't float: the `build` jobs in
+`release.yml` and `ci.yml` run
+`uv build --build-constraint .github/build-constraints.txt --require-hashes`.
+That file pins hatchling and every package it needs to an exact version and
+hash. A wrong hash, or a build dependency missing from the file, fails the
+build.
+
+- `.github/build-constraints.in` names the hatchling version.
+  `.github/build-constraints.txt` is generated from it with hashes.
+- Dependabot's `uv` entry scans `.github/`, so it is expected to propose
+  hatchling bumps there with the same 7-day cooldown as other dependencies.
+  The other pins only move with a hatchling bump or a security update. A pull
+  request that changes the `.txt` runs the release `build` job.
+- To change it by hand, edit the `.in`, then rerun the `uv pip compile`
+  command in the `.txt` header from the repo root. `exclude-newer` in
+  `pyproject.toml` keeps every version at least 7 days old.
 
 ## Quick reference: files that carry the version
 
