@@ -1,0 +1,6 @@
+# Build backend for release builds. ci.yml and release.yml run
+# `uv build --build-constraint .github/build-constraints.txt --require-hashes`,
+# so the wheel and sdist are built with these exact, hashed versions.
+# pyproject.toml keeps a loose lower bound for anyone building the sdist.
+# Regenerate build-constraints.txt with the command in its header.
+hatchling==1.33.0
