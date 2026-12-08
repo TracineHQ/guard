@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/build-constraints.txt
       - pyproject.toml
       - uv.lock
 
@@ -117,7 +118,9 @@ jobs:
           fi
           echo "Tag and pyproject.toml agree on version $tag"
       - name: Build wheel and sdist
-        run: uv build
+        # Build with the exact hatchling, and every package it needs, pinned
+        # by hash in the constraints file. A missing or wrong hash fails here.
+        run: uv build --build-constraint .github/build-constraints.txt --require-hashes
       - name: List artifacts
         run: ls -la dist/
       - name: Generate sha256 manifest of built artifacts

@@ -21,15 +21,15 @@ on:
         default: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read  # the reusable job only lists merged PRs; it pushes and opens the release PR with the App token
 
 jobs:
   cut:
     name: Cut ${{ inputs.version }}
     # Pinned to a specific plugins SHA per zizmor's unpinned-uses policy.
     # Bump this SHA when the reusable workflow changes (dependabot can manage).
-    uses: TracineHQ/plugins/.github/workflows/cut-release-reusable.yml@3c486705cf974b7d8dc50432e2b4b4aa2efc1221  # main as of 2026-12-07
+    uses: TracineHQ/plugins/.github/workflows/cut-release-reusable.yml@33961b4487cbc6496a08ec90f040ff74ec8e1d90  # main as of 2026-12-08
     with:
       version: ${{ inputs.version }}
       target_repo: guard
