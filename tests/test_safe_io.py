@@ -208,9 +208,7 @@ def test_looks_like_stream_path_fifo_is_stream(tmp_path: Path) -> None:
     assert looks_like_stream_path(str(fifo))
 
 
-def test_looks_like_stream_path_resolved_to_stream(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_looks_like_stream_path_resolved_to_stream(monkeypatch: pytest.MonkeyPatch) -> None:
     """Realpath that resolves to ``/dev/stdin`` is classified as stream."""
     from guard import _safe_io
 
@@ -224,7 +222,7 @@ def test_looks_like_stream_path_resolved_to_stream(
 # === is_under_cwd_or_temp ===
 
 
-def test_is_under_cwd_or_temp_temp_prefix(tmp_path: Path) -> None:
+def test_is_under_cwd_or_temp_temp_prefix() -> None:
     from guard._safe_io import is_under_cwd_or_temp
 
     assert is_under_cwd_or_temp(Path("/tmp/foo.txt"), cwd=None)

@@ -5,7 +5,7 @@ rules:
     message: >
       .startswith() used inside the read-only predicate $FUNC.
       Prefix predicates are a known bypass class
-      (see docs/plan/strict-aws-allowlist/spec.md and SECURITY.md).
+      (see SECURITY.md).
       Replace with an explicit verb-tuple allowlist entry in
       _AWS_READ_ONLY_VERBS_BY_SERVICE.
     patterns:

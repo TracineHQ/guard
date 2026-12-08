@@ -12,6 +12,7 @@ from unittest.mock import patch
 import pytest
 
 from guard.hooks.commit_message_validator import (
+    UNPARSABLE_COMMAND_SENTINEL,
     check_ai_emails,
     check_ai_trailers,
     check_generated_footers,
@@ -619,49 +620,41 @@ class TestTokenLevelHelpers:
         assert _is_opaque_token("regular commit message") is False
         assert _is_opaque_token("MSG") is False  # no leading $
 
-    def test_extract_file_flag_path_chained_command(self):
-        from guard.hooks.commit_message_validator import _extract_file_flag_path
-
+    def test_extract_commit_message_chained_file_flag(self, tmp_path):
         # File-flag extraction must work after a chained command too, since
         # the shared tokenization pipeline handles `cd ... && git commit -F`.
-        assert _extract_file_flag_path("cd /tmp && git commit -F /tmp/msg.txt") == "/tmp/msg.txt"
+        msg_file = tmp_path / "msg.txt"
+        msg_file.write_text("file backed message")
+        cmd = f"cd {tmp_path} && git commit -F {msg_file}"
+        result = extract_commit_message(cmd, cwd=str(tmp_path))
+        assert result is not None
+        assert "file backed message" in result
 
-    def test_extract_file_flag_path_unparsable_returns_none(self):
-        from guard.hooks.commit_message_validator import _extract_file_flag_path
+    def test_extract_commit_message_unparsable_file_flag(self):
+        assert extract_commit_message('git commit -F "unclosed') == UNPARSABLE_COMMAND_SENTINEL
 
-        # Unparsable command: caller (decide) handles deny separately via
-        # the tokenize-once check, so this helper just returns None.
-        assert _extract_file_flag_path('git commit -F "unclosed') is None
+    def test_extract_commit_message_unparsable_message_flag(self):
+        assert extract_commit_message('git commit -m "unclosed') == UNPARSABLE_COMMAND_SENTINEL
 
-    def test_extract_all_messages_returns_empty_on_unparsable(self):
-        from guard.hooks.commit_message_validator import _extract_all_messages
-
-        # Same contract: unparsable -> empty list; decide handles the deny.
-        assert _extract_all_messages('git commit -m "unclosed') == []
-
-    def test_extract_all_messages_returns_empty_when_no_git_commit(self):
-        from guard.hooks.commit_message_validator import _extract_all_messages
-
+    def test_extract_commit_message_none_when_no_git_commit(self):
         # Command must contain literal `git commit` -- a `commit` token alone
         # (e.g. from a different VCS) does not satisfy the early-return gate.
-        assert _extract_all_messages("hg commit -m fix") == []
+        assert extract_commit_message("hg commit -m fix") is None
 
 
-class TestExtractAllMessagesPerformance:
-    """``_extract_all_messages`` runs in linear time over the token list.
+class TestExtractCommitMessagePerformance:
+    """``extract_commit_message`` runs in linear time over the token list.
 
     Pre-refactor used a regex with ``DOTALL`` + backreferences that could
     backtrack quadratically on adversarial input, so an 8 KiB scan cap
     bounded the worst case. Post-refactor uses ``shlex.split`` (linear) +
-    a single forward walk over tokens — no cap needed and no quadratic risk.
+    a single forward walk over tokens: no cap needed and no quadratic risk.
     Real commit-message argv stays well under 8 KiB anyway.
     """
 
     def test_normal_multi_m_extraction(self):
-        from guard.hooks.commit_message_validator import _extract_all_messages
-
-        messages = _extract_all_messages('git commit -m "fix bug" -m "see #123"')
-        assert messages == ["fix bug", "see #123"]
+        result = extract_commit_message('git commit -m "fix bug" -m "see #123"')
+        assert result == "fix bug\n\nsee #123"
 
     @pytest.mark.timeout(30)
     def test_long_input_completes_in_bounded_time(self):
@@ -673,25 +666,22 @@ class TestExtractAllMessagesPerformance:
         Real contract: every -m extracts (no silent cap drops), verified
         below.
         """
-        from guard.hooks.commit_message_validator import _extract_all_messages
-
         adversarial = "git commit " + ("-m 'x' " * 5000)  # ~35 KiB
-        messages = _extract_all_messages(adversarial)
+        result = extract_commit_message(adversarial)
+        assert result is not None
         # All 5000 messages extracted (no cap dropping them).
-        assert len(messages) == 5000
+        assert len(result.split("\n\n")) == 5000
 
     def test_late_message_in_long_command_is_still_extracted(self):
         """No silent truncation: a ``-m`` that appears after several KiB of
         leading content must still be captured. The 8 KiB cap used to drop
         post-cap matches; the token-based extractor walks the whole list."""
-        from guard.hooks.commit_message_validator import _extract_all_messages
-
         prefix = 'git commit -m "early-msg"'
         # Use a real comment-block padding shape rather than a single huge
         # token, so shlex tokenizes meaningfully on the way to the late -m.
         padding = " ".join(["# pad"] * 2000)  # ~10 KiB of separate tokens
         late = ' -m "late-msg"'
-        cmd = prefix + " " + padding + late
-        messages = _extract_all_messages(cmd)
-        assert "early-msg" in messages
-        assert "late-msg" in messages, "late -m beyond pre-refactor cap must be extracted"
+        result = extract_commit_message(prefix + " " + padding + late)
+        assert result is not None
+        assert "early-msg" in result
+        assert "late-msg" in result, "late -m beyond pre-refactor cap must be extracted"
