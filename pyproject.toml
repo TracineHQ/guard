@@ -1,5 +1,8 @@
 [build-system]
-requires = ["hatchling"]
+# 1.27 is the first hatchling that writes License-Expression and License-File
+# for the license fields below; older ones fail or drop them. Release builds pin
+# an exact, hashed hatchling in .github/build-constraints.txt (see RELEASING.md).
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]

@@ -131,6 +131,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   only when its commit is on `main` and `ci.yml` passed on it.
 - Every release job after the build downloads the build's artifact by its ID,
   so a later job cannot replace the files that get published.
+- Release and CI builds pin the build backend. `uv build` runs with
+  `.github/build-constraints.txt`, which holds an exact version and hash for
+  hatchling and every package it needs, so a release no longer takes whatever
+  hatchling is newest at tag time. Dependabot keeps the file current.
+  `pyproject.toml` now asks for `hatchling>=1.27`, the first version that
+  writes this project's license metadata; building the sdist still works with
+  any newer hatchling.
 
 ### Removed
 
