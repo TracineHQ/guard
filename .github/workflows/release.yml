@@ -91,6 +91,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      # Later jobs download this exact upload. A job that uploads another
+      # artifact named dist gets a new ID, so the download fails instead.
+      dist-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -127,6 +131,7 @@ jobs:
           shasum -a 256 ./*.whl ./*.tar.gz > SHA256SUMS
           cat SHA256SUMS
       - name: Upload built distribution
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
@@ -148,7 +153,7 @@ jobs:
       - name: Download built distribution
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
+          artifact-ids: ${{ needs.build.outputs.dist-id || 'missing' }}  # empty would download every artifact
           path: dist/
       - name: Strip non-distribution files before publish
         # The build job ships SHA256SUMS alongside the wheel/sdist so the
@@ -165,7 +170,7 @@ jobs:
     name: Smoke-test TestPyPI install (${{ matrix.python }} on ${{ matrix.os }})
     # Skipped on pull requests: it installs from TestPyPI, and testpypi-publish
     # runs only on a tag.
-    needs: testpypi-publish
+    needs: [build, testpypi-publish]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -189,7 +194,7 @@ jobs:
       - name: Download built distribution (for SHA256SUMS manifest)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
+          artifact-ids: ${{ needs.build.outputs.dist-id || 'missing' }}  # empty would download every artifact
           path: dist/
       - name: Install tracine-guard from TestPyPI with --require-hashes
         shell: bash
@@ -295,7 +300,7 @@ jobs:
 
   pypi-publish:
     name: Publish to PyPI (production)
-    needs: [tested-on-main, testpypi-smoke, detect-prerelease]
+    needs: [tested-on-main, build, testpypi-smoke, detect-prerelease]
     if: github.ref_type == 'tag' && needs.detect-prerelease.outputs.is_prerelease == 'false'
     runs-on: ubuntu-latest
     environment:
@@ -307,7 +312,7 @@ jobs:
       - name: Download built distribution
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
+          artifact-ids: ${{ needs.build.outputs.dist-id || 'missing' }}  # empty would download every artifact
           path: dist/
       - name: Strip non-distribution files before publish
         run: rm -f dist/SHA256SUMS
@@ -316,7 +321,7 @@ jobs:
 
   gh-release:
     name: Create GitHub release
-    needs: [tested-on-main, pypi-publish, testpypi-smoke, detect-prerelease]
+    needs: [tested-on-main, build, pypi-publish, testpypi-smoke, detect-prerelease]
     # Run for both stable and prerelease tags. detect-prerelease must
     # succeed. pypi-publish must succeed, except on a prerelease tag, where
     # it is skipped by design. testpypi-smoke must always have succeeded:
@@ -327,6 +332,7 @@ jobs:
       always() &&
       github.ref_type == 'tag' &&
       needs.tested-on-main.result == 'success' &&
+      needs.build.result == 'success' &&
       needs.detect-prerelease.result == 'success' &&
       needs.testpypi-smoke.result == 'success' &&
       (needs.pypi-publish.result == 'success' ||
@@ -342,7 +348,7 @@ jobs:
       - name: Download built distribution
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
+          artifact-ids: ${{ needs.build.outputs.dist-id || 'missing' }}  # empty would download every artifact
           path: dist/
       - name: Create release with built artifacts attached
         env:
