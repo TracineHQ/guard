@@ -2,12 +2,13 @@
 
 ## Supported versions
 
-The latest minor release receives security fixes. The v1.3.x line is the
+The latest minor release receives security fixes. The v2.0.x line is the
 current supported series.
 
 | Version | Supported |
 |---|---|
-| 1.3.x | yes |
+| 2.0.x | yes |
+| 1.x | no (superseded by 2.0) |
 | 1.2.x | no (yanked: superseded by 1.3.0 — fixes AWS admin allowlist bypass) |
 | 1.1.x | no |
 | 1.0.x | no (missing `bash.admin_default_deny`) |
@@ -47,7 +48,7 @@ The validators are written with that in mind:
   repo CLAUDE.md drive tool calls).
 - Validators MUST not eval/exec/shell-out input verbatim.
 - Bounded JSON parse size (~1 MiB stdin cap).
-- Path operations restricted to read-only inside `~/.claude/`.
+- Guard writes only its own state under `~/.claude/guard/` (config at mode 0600, logs); it never writes to a path taken from tool input.
 - Regex compiled with no nested quantifiers (ReDoS resistance).
 - Brace-expansion bounded by `_BRACE_EXPANSION_TOKEN_CAP = 4096` aggregate
   tokens (`bash_command_validator._expand_braces_in_line`). Chained groups

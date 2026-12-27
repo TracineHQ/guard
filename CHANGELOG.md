@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Upgrading from 1.5.0
+
+Breaking in short:
+
+- Guard only denies or stays silent; it never returns `allow`, in any mode.
+- Strict default-deny, `CLAUDE_AUTONOMOUS` and `GUARD_STRICT_DENY_QUEUE_PATH` are gone.
+- `allow_commands` and per-repo `.claude/guard/allowlist.json` files are ignored.
+- `credential_check` is not wired by the plugin; wire it by hand if you want it.
+- `guard allowlist allow-command` / `remove-command`, `--project`, and `guard corpus add --expect ask` are removed.
+
+Checklist:
+
+1. Delete `allow_commands` entries and any per-repo `.claude/guard/allowlist.json`. Keep `mode` and `disable_rules` in `~/.claude/guard/allowlist.json`.
+2. Stop exporting `CLAUDE_AUTONOMOUS` and `GUARD_STRICT_DENY_QUEUE_PATH`.
+3. If you relied on `credential_check`, add `run-hook credential_check` to your `settings.json` by hand.
+4. Replace `guard corpus add ... --expect ask` with `--expect allow` or `--expect deny`.
+5. Re-run `guard test` on commands you care about: see the Removed section for rules that no longer deny.
+
 ### Changed
 
 - **Breaking:** guard denies or gives no decision, the same in every
@@ -161,6 +179,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   still loads. Guard ignores the retired key or project file, and the first
   time each hook process meets one it prints one stderr line naming it.
   Delete it to quiet the line. (#87)
+- `guard corpus add --expect ask` is gone: `--expect` takes `allow` or
+  `deny`.
+- Commands that no longer deny, because the rules that steered them were
+  removed: `bash /dev/stdin` and `sh -` (a shell reading a script from
+  stdin), `yq --inplace` on a shell startup file, and
+  `git config --global core.hooksPath` / `core.fsmonitor` (the
+  `git -c core.hooksPath=...` form still denies). Claude Code's permission
+  step judges them now. (#91)
+- `subagent_scope` now follows `guard mode`: with mode `off` or `shadow` it
+  no longer blocks. In 1.5.0 it denied in every mode. (#91)
 
 ### Security
 
