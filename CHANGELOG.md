@@ -307,7 +307,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   under `tasks/`, and paths it cannot verify (missing, not a regular file,
   unreadable). `cat`, `tail`, `grep` and Read on a plain-text output file
   pass, whatever its size. The deny reason now points at the subagent's
-  returned result instead of an unnamed query CLI.
+  returned result instead of an unnamed query CLI. (#76)
 
 ## [1.5.0] - 2026-06-03
 
