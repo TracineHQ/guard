@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
 ### Upgrading from 1.5.0
 
 Breaking in short:
