@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Upgrading from 1.5.0
+
+Breaking in short:
+
+- Guard only denies or stays silent; it never returns `allow`, in any mode.
+- Strict default-deny, `CLAUDE_AUTONOMOUS` and `GUARD_STRICT_DENY_QUEUE_PATH` are gone.
+- `allow_commands` and per-repo `.claude/guard/allowlist.json` files are ignored.
+- `credential_check` is not wired by the plugin; wire it by hand if you want it.
+- `guard allowlist allow-command` / `remove-command`, `--project`, and `guard corpus add --expect ask` are removed.
+
+Checklist:
+
+1. Delete `allow_commands` entries and any per-repo `.claude/guard/allowlist.json`. Keep `mode` and `disable_rules` in `~/.claude/guard/allowlist.json`.
+2. Stop exporting `CLAUDE_AUTONOMOUS` and `GUARD_STRICT_DENY_QUEUE_PATH`.
+3. If you relied on `credential_check`, add `run-hook credential_check` to your `settings.json` by hand.
+4. Replace `guard corpus add ... --expect ask` with `--expect allow` or `--expect deny`.
+5. Re-run `guard test` on commands you care about: see the Removed section for rules that no longer deny.
+
 ### Changed
 
 - **Breaking:** guard denies or gives no decision, the same in every
@@ -33,7 +51,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   substitution was denied when it matched a removed rule, and now passes when
   only that rule matched (`$(npx vitest run)`,
   `$(echo bash -c 'rm${IFS}-rf${IFS}$HOME')`). Run bare, the same payload
-  already passed in `auto` on the default branch.
+  already passed in `auto` on the default branch. (#91)
 - **Breaking: `credential_check` is off by default.** The plugin no longer
   wires it in `hooks/hooks.json`, so plugin installs do not run it. In 1.5.0
   it asked before a tool call that touched a credential-looking file or value.
@@ -47,16 +65,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   that wires `run-hook credential_check` by hand still runs it. `guard test`
   still runs it and labels it: each result gains a `wired_by_plugin` field,
   false for `credential_check`, and the text output marks that hook
-  "(not wired by the plugin)".
+  "(not wired by the plugin)". (#91)
 - `git_c_validator`, `agent_output_guard` and `subagent_scope` still run in
-  this release.
+  this release. (#91)
 - A rule turned off with `guard allowlist disable-rule` is skipped and the
   scan goes on, so any other rule the command meets still denies: with
   `bash.always_deny` off, `rm -rf /` still denies as `bash.dangerous_rm`.
   Before, the first disabled rule a command met let the whole command
-  through.
+  through. (#91)
 - `git_c_validator` denies `git -C <path> stash show --output=` like the bare
-  form.
+  form. (#91)
 - Guard sees through the wrappers that used to hide a command from it.
   `env` options are peeled (`env -i`, `-u NAME`, `-C DIR`, `--`), shell
   options before `-c` are skipped (`bash -o pipefail -c`, `bash -c --`),
@@ -67,16 +85,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   command hides (a function body, a trap handler, a `bash -c` string, a
   `find -exec` command) are checked as commands of their own. A `-c` string
   that is empty, a `{}` placeholder or runs a command named by an expansion
-  (`bash -c "$X"`) is denied; `$` in an argument is fine.
+  (`bash -c "$X"`) is denied; `$` in an argument is fine. (#91)
 - awk programs are checked: a literal command in `system()`,
   `print | "cmd"` or `"cmd" | getline` is checked as a command, and one built
-  at run time (`system($0)`) is denied.
+  at run time (`system($0)`) is denied. (#77)
 - Redirects into `.git/config`, `.git/hooks/`, `~/.gitconfig` and
   `$XDG_CONFIG_HOME/git/config` deny, and `>|` is read as a redirect
-  rather than a pipe.
+  rather than a pipe. (#77)
 - The `bash.dangerous_construct` deny now names what actually matched:
   output run as code (`bash <(curl ...)`), or a redirect and the sensitive
-  path it reaches.
+  path it reaches. (#77)
 - An inline program for python, node, osascript, ruby or perl written out
   literally (`python3 -c '...'`, `python3 - <<'EOF'`, `node -e`,
   `node --input-type=module < file.mjs`, `osascript -e`, `ruby -e`,
@@ -89,7 +107,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   STDIN.read'`, `perl -ne 'eval'`). Each `osascript` `do shell script` string
   (and `do script`, `write text`, JXA `doShellScript`) is floor-checked like a
   `bash -c` string; one built at run time, `run script`, a raw Apple event and
-  JXA `$.system` deny.
+  JXA `$.system` deny. (#91)
 - Pipe-to-shell denies only when the consumer reads its program from stdin
   (`curl ... | sh`, `cat s | python3`, `cat s | python3 -`). Piping local data
   into a script or module (`python3 tool.py`, `python3 -m json.tool`) passes
@@ -97,7 +115,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   piped into any shell or interpreter, or fed to one through a substitution, is
   denied whatever its arguments (`wget -qO- x | python3 tool.py`).
   `| python3 -m json.tool`, `| jq` and a literal `-c` / `-e` program with no
-  code sink (`| python3 -c 'import json,sys; ...'`) only parse it and pass.
+  code sink (`| python3 -c 'import json,sys; ...'`) only parse it and pass. (#77)
 - `protected_files` protects the install that is running, found by its real
   path, not any path ending in `guard/hooks/<name>.py`: everything under its
   `src/`, `bin/run-hook` and `hooks/hooks.json` for a source checkout, the
@@ -109,36 +127,36 @@ adheres to [Semantic Versioning](https://semver.org/).
   removing, moving, hard-linking or copying into a directory that holds the
   install counts. A name it can't know (`$X`, `$(...)`) inside the install,
   or right beside it in a directory the command names, denies. The legacy
-  hook-script patterns match only under `.claude/hooks/`.
+  hook-script patterns match only under `.claude/hooks/`. (#87)
 - `protected_files` reads Bash the way bash does: comments, `$'...'`, line
   continuations, heredocs (a shell or interpreter reading one runs it; for
   anything else it is data), and `find -exec` with a read-only program. A
   command it can't read for sure (an unterminated quote, substitution or
-  heredoc) denies when it names a protected path.
+  heredoc) denies when it names a protected path. (#87)
 - The `protected_files` deny reason names the text that matched (a path in a
-  script body, a relative target) next to the protected path it reaches.
+  script body, a relative target) next to the protected path it reaches. (#87)
 - `GUARD_PROTECTED_EXTRA` and `.claude/guard-protected.txt` add up; a repo's
-  file no longer replaces your environment variable.
+  file no longer replaces your environment variable. (#87)
 - Deny reasons offer `guard allowlist disable-rule <rule_id>` as the only
-  override. The protected-files deny for guard's code offers none.
+  override. The protected-files deny for guard's code offers none. (#87)
 - macOS CI moved off the pull-request path. One macOS job runs on every push to
   main, by hand, and on pull requests that touch platform-sensitive files. The
   release smoke keeps one macOS cell. This cuts CI cost and avoids merges
-  waiting on macOS runners.
+  waiting on macOS runners. (#100)
 - The release workflow also runs on pull requests that touch it,
   `.github/build-constraints.txt`, `pyproject.toml` or `uv.lock`. There it only
   detects the prerelease flag and builds; every publish and release job runs
   only on a tag. A tag publishes only when its commit is on `main` and `ci.yml`
-  passed on it.
+  passed on it. (#101)
 - Every release job after the build downloads the build's artifact by its ID,
-  so a later job cannot replace the files that get published.
+  so a later job cannot replace the files that get published. (#107)
 - Release and CI builds pin the build backend. `uv build` runs with
   `.github/build-constraints.txt`, which holds an exact version and hash for
   hatchling and every package it needs, so a release no longer takes whatever
   hatchling resolves at tag time, unchecked.
   `pyproject.toml` now asks for `hatchling>=1.27`, the first version that
   writes this project's license metadata; building the sdist still works with
-  any newer hatchling.
+  any newer hatchling. (#108)
 
 ### Removed
 
@@ -148,7 +166,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   `GUARD_STRICT_DENY_QUEUE_PATH`. The queue, its variable and the
   `CLAUDE_AUTONOMOUS` fallback are gone with it. An allowlist that still sets
   `"mode": "lockdown"` runs as `enforce`, and each hook process prints one
-  stderr line saying so.
+  stderr line saying so. (#91)
 - **Breaking for anyone with `allow_commands`:** per-command allowlisting
   is gone. `allow_commands` entries no longer exempt anything, and
   `guard allowlist allow-command` / `remove-command` no longer exist. Every
@@ -160,30 +178,41 @@ adheres to [Semantic Versioning](https://semver.org/).
   `~/.claude/guard/allowlist.json`: `mode` and `disable_rules`. An old file
   still loads. Guard ignores the retired key or project file, and the first
   time each hook process meets one it prints one stderr line naming it.
-  Delete it to quiet the line.
+  Delete it to quiet the line. (#87)
+- `guard corpus add --expect ask` is gone: `--expect` takes `allow` or
+  `deny`.
+- Commands that no longer deny, because the rules that steered them were
+  removed: `bash /dev/stdin` and `sh -` (a shell reading a script from
+  stdin), `yq --inplace` on a shell startup file, and
+  `git config --global core.hooksPath` / `core.fsmonitor` (the
+  `git -c core.hooksPath=...` form still denies). Claude Code's permission
+  step judges them now. (#91)
+- `subagent_scope` now follows `guard mode`: with mode `off` or `shadow` it
+  no longer blocks. In 1.5.0 it denied in every mode. (#91)
 
 ### Security
 
-- `credential_check` no longer passes a command it crashed on. A token shaped
-  like `~user/path` whose user doesn't exist (`~128GB/s`) made `expanduser`
+- Only for a `credential_check` you wire by hand, since the plugin no longer
+  runs it: it no longer passes a command it crashed on. A token shaped like
+  `~user/path` whose user doesn't exist (`~128GB/s`) made `expanduser`
   raise, and a crashing hook passes silently, so
   `echo "~128GB/s"; cat ~/.aws/credentials` went through. Such a token now
   stays as written, and any other crash in `credential_check` denies with an
   "internal error" reason instead of passing. The deny goes through the normal
   decision path, so `off` mode and a disabled rule still pass. Other hooks
-  still fail open.
+  still fail open. (#84)
 - `internal_error` records name the hook that crashed (`hook_id`), and
-  `guard trace` shows it on crash lines.
+  `guard trace` shows it on crash lines. (#84)
 - A `trap` handler is checked as a command whatever else the line holds:
-  `trap 'rm -rf ~; echo -p' EXIT` passed before.
+  `trap 'rm -rf ~; echo -p' EXIT` passed before. (#91)
 - Development dependencies pulled in by pre-commit move past published
   advisories: `filelock` 4.2.4 and `virtualenv` 21.14.13. Installed guard
-  doesn't use either.
+  doesn't use either. (#88)
 - A repo can't loosen guard. Guard reads no mode or `disable_rules` from the
   working directory, so a cloned repo's `.claude/guard/allowlist.json` with
   `"mode": "off"` or disabled rules does nothing. What it does read there
   only adds limits: `.claude/guard-protected.txt` and
-  `.claude/subagent-scope.json`.
+  `.claude/subagent-scope.json`. (#87)
 - A command after a multi-line quoted argument is checked again. Guard split
   on every newline, so the line after a quoted newline began inside the
   quote and the `;`, `&&` or `|` after its closing quote read as quoted:
@@ -197,7 +226,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   `((...))` as a shift, but `((echo 'a'; b) ; c)` as nested subshells, as
   bash does. `echo 'a<newline>b' ; rm -rf / # x` passed in every mode before,
   as did the same command after a `<<'END-X'` heredoc whose body has an
-  apostrophe.
+  apostrophe. (#86)
 - `watch`, `parallel` and `script -c` run their command through a shell, and
   that command is now split like a `bash -c` string. A second command in it
   (`watch -n1 'echo a; rm -rf /'`) passed before. The command is also found
@@ -217,27 +246,27 @@ adheres to [Semantic Versioning](https://semver.org/).
   `parallel 'rm -rf {//}' ::: ./build`,
   `parallel -j 2 'echo a ; rm -rf {} # x' ::: /`,
   `script --command 'rm -rf /' /dev/null`, `script -q /dev/null rm -rf /` and
-  `script -F /dev/null rm -rf /` passed before.
+  `script -F /dev/null rm -rf /` passed before. (#86)
 
 ### Fixed
 
 - A deny now also writes its reason to stderr. Codex reads only stderr when a
   hook exits 2 and treats an empty stderr as a failed hook, so the call ran.
-  Claude Code still reads the JSON on stdout.
+  Claude Code still reads the JSON on stdout. (#91)
 - Over-blocking found by replaying real agent commands:
   - The fork bomb check reads only the function body, so `f() { ...; } && f`,
-    `f 2>&1` and `f | head` pass, and its deny says "fork bomb".
+    `f 2>&1` and `f | head` pass, and its deny says "fork bomb". (#77)
   - Heredoc bodies are data. A body written to a file or fed to a filter no
     longer trips line-based rules (a code fence, a lone `]`, prose starting
     "at"). A heredoc read by a shell, `ssh`, `docker exec` or `xargs` is
     still commands, and `$(...)` / backticks in an unquoted body are still
     checked against the floor. An interpreter's program on stdin
-    (`python3 - <<'EOF'`) is judged as that program, not line by line.
+    (`python3 - <<'EOF'`) is judged as that program, not line by line. (#77)
   - A `-c` string's command heads are found with its quotes and `$(...)`
-    intact (`sh -c 'f=$(basename "$1"); ...'`).
+    intact (`sh -c 'f=$(basename "$1"); ...'`). (#77)
   - An awk command that starts with a literal (`cmd = "wc -l " $1`) is
     checked by that literal; only a command built entirely at run time
-    (`system($0)`) is denied.
+    (`system($0)`) is denied. (#77)
   - A newline inside quotes no longer splits the command, so a multi-line
     awk, jq or `-c` program is one argument rather than one command per
     line. A program line such as `$4 <= 102800 {` is no longer denied as a
@@ -245,7 +274,7 @@ adheres to [Semantic Versioning](https://semver.org/).
     (a heredoc, a `#` that may start a comment, a backtick, `$'...'`,
     `$(...)` inside double quotes, a `${...}` other than a plain name,
     `alias`, an unterminated quote), guard splits on every newline as before
-    and also checks the command with the quoted lines joined.
+    and also checks the command with the quoted lines joined. (#86)
 - A brace inside quotes or after a backslash is left alone, as bash leaves it.
   Brace expansion split the line on whitespace and ignored quotes, so a
   quantifier such as `{1,2}` or `{3,}` in `grep -E "[0-9]{1,2} x|y"` became
@@ -256,7 +285,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   quote, a backtick, `$(...)` or a `${...}` other than a plain name inside
   double quotes) or an ANSI-C quote decodes to a quote or backslash
   (`$'\x27'`), every brace is expanded as before. A `$` ending a quoted regex
-  (`'[Tt]ask$'`) is not an ANSI-C quote.
+  (`'[Tt]ask$'`) is not an ANSI-C quote. (#86)
 - A redirect glued to a word is no longer read as part of the word. The
   floor missed `rm -rf ~>/dev/null`, `rm -rf .>/dev/null`, `rm -rf ~</dev/null`,
   `rm -rf ~&>/dev/null` and `rm -rf /<<'END-X'` because the operand it saw
@@ -265,39 +294,39 @@ adheres to [Semantic Versioning](https://semver.org/).
   in bash. An operator inside single or double quotes or after a backslash,
   a descriptor such as `2>&1`, and a digit that belongs to the word (`~2>x`)
   are read as before. A `$'...'` string is decoded first, so an operator
-  inside one is split like a bare one.
+  inside one is split like a bare one. (#89)
 - A background `&` now separates commands. Guard split a command line on
   `|`, `||`, `&&` and `;` only, so `a & b` was one segment and the deny rules
   looked at `a` alone. A lone unquoted `&` now starts a new segment, as in
   bash, and `|&` is a pipe. Each segment gets the same rules it gets after a
   `;`. `&&`, `&>`, `&>>`, `>&`, `<&`, an `&` in quotes, after a backslash, in
   `$(...)`, `${...}` or arithmetic, and a descriptor such as `2>&1` are not
-  separators.
+  separators. (#90)
 - Read-only guard CLI calls (`guard status`, `guard allowlist list`,
   `guard mode --help`, `guard allowlist --help`) no longer trip
-  `protected_files`.
+  `protected_files`. (#77)
 - `git -C <repo> fetch` passes. Only `--upload-pack`, `--exec` and an
-  `ext::` remote, which run a program, deny.
+  `ext::` remote, which run a program, deny. (#77)
 - `git grep` reads short flags and long prefixes the way git does. `-O`
   bundled behind another flag (`-nOvim`) and a shortened
   `--open-files-in-pager` (`--op=vim`) now deny. `-e` or `-f` inside a bundle
   takes the rest of the word as its pattern, so `-ne-O2` passes. A
   separate word that looks like `-O<pager>` still denies after `-e` or `--`:
-  guard sees quote-folded words and cannot tell a pattern from an option.
+  guard sees quote-folded words and cannot tell a pattern from an option. (#92)
 - The `unknown_flags` telemetry `SECURITY.md` describes is written: an admin
   CLI command guard passes logs its unrecognized `--*` flags. It used to ride
   only on approvals, which admin CLI commands never got. Only the
   `--[A-Za-z0-9-]+` name is kept, so a fused value (`--token:SECRET`) never
-  reaches the log.
+  reaches the log. (#91)
 - Tests and the corpus no longer touch the developer's real home: conftest
   isolates `HOME`, `GUARD_DATA_DIR` and the decision-log paths, the corpus
   adjudicates against guard's shipped policy without writing logs, and a
-  collection-time `decide()` call that wrote to the real decision log is gone.
+  collection-time `decide()` call that wrote to the real decision log is gone. (#77)
 - `bash.dangerous_interpreter` no longer blocks running a script or module
   (`uv run python tools/dev.py`, `python3 scripts/x.py`, `python -m pytest`).
   Those runs now pass through to Claude Code's own permission step. The rule
   now targets inline code only (eval flags such as `-c` / `-e` / `-p` / `-r`,
-  a program on stdin, `python -m timeit`), read by a family-aware flag scan.
+  a program on stdin, `python -m timeit`), read by a family-aware flag scan. (#74)
 - `agent_output_guard` no longer blocks reading background command output.
   Claude Code writes background Bash output and subagent transcripts to the
   same `tasks/<id>.output` directory; the hook now resolves each path on disk
@@ -306,7 +335,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   under `tasks/`, and paths it cannot verify (missing, not a regular file,
   unreadable). `cat`, `tail`, `grep` and Read on a plain-text output file
   pass, whatever its size. The deny reason now points at the subagent's
-  returned result instead of an unnamed query CLI.
+  returned result instead of an unnamed query CLI. (#76)
 
 ## [1.5.0] - 2026-06-03
 
