@@ -60,7 +60,7 @@ overwrite real credentials with placeholder strings.
 edit targets a known credential file (`~/.aws/credentials`, `~/.ssh/id_*`,
 `.env`, `*.pem`, `*.key`, etc.) or when a Bash command references one.
 The decision log truncates large fields so a literal key in the command
-excerpt is still capped — but the right answer is to never paste secrets
+excerpt is still capped -- but the right answer is to never paste secrets
 inline.
 
 ## Edits to guard's own allowlist or hook code

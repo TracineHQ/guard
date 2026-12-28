@@ -1,4 +1,4 @@
-# guard JSONL decision log — output format
+# guard JSONL decision log -- output format
 
 **This document has moved.**
 

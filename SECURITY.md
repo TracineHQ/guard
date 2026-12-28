@@ -9,7 +9,7 @@ current supported series.
 |---|---|
 | 2.0.x | yes |
 | 1.x | no (superseded by 2.0) |
-| 1.2.x | no (yanked: superseded by 1.3.0 — fixes AWS admin allowlist bypass) |
+| 1.2.x | no (yanked: superseded by 1.3.0 -- fixes AWS admin allowlist bypass) |
 | 1.1.x | no |
 | 1.0.x | no (missing `bash.admin_default_deny`) |
 | < 1.0 | no |
@@ -181,7 +181,7 @@ these, add it to `GUARD_ADMIN_ALLOW_VERBS` before starting the session.
 ## Admin CLI flag-level policy
 
 The verb catalog is a floor, not a ceiling. `(service, verb)` on the
-allowlist is necessary but not sufficient — flags can still escalate
+allowlist is necessary but not sufficient -- flags can still escalate
 an allowed read verb into a credential leak (`--endpoint-url=evil`),
 RBAC impersonation (`kubectl --as=cluster-admin`), or MITM
 (`--no-verify-ssl`). v1.3.0 adds a flag-level policy on top of the
@@ -192,7 +192,7 @@ verb catalog.
 For every admin CLI (`aws`, `gcloud`, `az`, `kubectl`), the matcher
 walks tokens after the CLI binary and classifies each `--flag`:
 
-1. **Forbidden** — DENY outright. Preempts the verb catalog. Flags
+1. **Forbidden** -- DENY outright. Preempts the verb catalog. Flags
    that redirect the request destination, disable TLS, swap
    credentials, impersonate identity, or override the request body
    entirely. Examples:
@@ -204,15 +204,15 @@ walks tokens after the CLI binary and classifies each `--flag`:
      `--configuration`, `--account`, `--log-http`, `--flags-file`
    - az: `--debug` (leaks bearer token; CVE-2023-36052)
    - kubectl: `--as`, `--as-group`, `--as-uid`, `--as-user-extra`
-     (CRIT — RBAC impersonation), `--server` / `-s`, `--cluster`,
+     (CRIT -- RBAC impersonation), `--server` / `-s`, `--cluster`,
      `--insecure-skip-tls-verify`, `--tls-server-name`,
      `--certificate-authority`, `--token`, `--client-certificate`,
      `--client-key`, `--username`, `--password`, `--kubeconfig`,
      `--context`, `--user`, `-v` / `--v` (verbose HTTP dumps
      bearer tokens)
-2. **Known-safe** — stripped before verb extraction (`--region`,
+2. **Known-safe** -- stripped before verb extraction (`--region`,
    `--output`, `--query`, `--max-results`, paging tokens).
-3. **Unknown** — long `--*` flags on neither list. Logged to the
+3. **Unknown** -- long `--*` flags on neither list. Logged to the
    JSONL audit record under `unknown_flags: [...]` (flag name only,
    never the value; capped at 8). Never denied on their own.
 
@@ -221,13 +221,13 @@ walks tokens after the CLI binary and classifies each `--flag`:
 A few admin-CLI subcommands bypass the verb model entirely. These
 deny outright regardless of flags:
 
-- `az rest` — issues arbitrary REST calls
-- `az cloud register|set|update` — ARM endpoint MITM
-- `az extension add --source <URL>` — extension RCE
-- `az config set` — persistent config injection
-- `az login --service-principal` — credential capture
-- `gcloud auth activate-service-account` — credential swap
-- `gcloud auth login` — interactive credential capture
+- `az rest` -- issues arbitrary REST calls
+- `az cloud register|set|update` -- ARM endpoint MITM
+- `az extension add --source <URL>` -- extension RCE
+- `az config set` -- persistent config injection
+- `az login --service-principal` -- credential capture
+- `gcloud auth activate-service-account` -- credential swap
+- `gcloud auth login` -- interactive credential capture
 
 ### Sensitive env-var inline-assignment
 
@@ -245,7 +245,7 @@ to forbidden flags and deny via `bash.admin_sensitive_env_override`:
   `CLOUDSDK_AUTH_ACCESS_TOKEN_FILE=`
 
 (Process-level env-vars exported in a parent shell are not detected
-— that's outside the hook's input. Inline assignments on the
+-- that's outside the hook's input. Inline assignments on the
 command line are.)
 
 ### Unknown-flag telemetry
@@ -305,8 +305,8 @@ explicitly deferred:
   set. Guard does not perform glob expansion before matching.
 - **Path encoding.** Base64-encoded paths and command substitution
   (`$(printf ...)`) that reconstruct a sensitive path are not decoded by
-  `shlex` and slip through. (ANSI-C quoting — `$'\x72m'`, octal
-  `$'\147' = g` — is now decoded before head-token matching, so that
+  `shlex` and slip through. (ANSI-C quoting -- `$'\x72m'`, octal
+  `$'\147' = g` -- is now decoded before head-token matching, so that
   vector is closed; only the base64 / command-sub forms remain.)
 - **Hardlinks.** `realpath` follows directory entries, not inodes. After
   `ln ~/.aws/credentials /tmp/innocent`, a read of `/tmp/innocent` is not
@@ -344,4 +344,4 @@ explicitly deferred:
 Found a bypass for one of the matchers above (or a class not listed)?
 Report it through GitHub Private Vulnerability Reporting at the link in
 [Reporting a vulnerability](#reporting-a-vulnerability). **Do not open a
-public issue** — bypass details are exploit material until a fix ships.
+public issue** -- bypass details are exploit material until a fix ships.
