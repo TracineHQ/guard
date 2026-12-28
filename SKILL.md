@@ -14,7 +14,7 @@ decisions to `~/.claude/guard-decisions.jsonl`.
 `docs/dangerous-commands.md` and `docs/hooks-reference.md` are the
 authoritative references. Quick map:
 
-- `bash_command_validator` — `rm -rf` against `/`, `/*`, `~`, `$HOME`;
+- `bash_command_validator` -- `rm -rf` against `/`, `/*`, `~`, `$HOME`;
   force-push (`--force`, `-f`, `--force-with-lease`, `+refspec`, `--mirror`);
   inline programs guard can't read (`python3 -c "$CODE"`, a program piped
   in or evaluating stdin; a literal `python3 -c '...'` passes); a `bash -c`
@@ -22,31 +22,31 @@ authoritative references. Quick map:
   (`curl ... | sh`);
   payloads hidden in `$(...)`, `bash -c` strings, function bodies and `trap`
   handlers, each checked as a command;
-  **admin-CLI default-deny** for `aws`, `gcloud`, `az`, `kubectl`, `launchctl` —
+  **admin-CLI default-deny** for `aws`, `gcloud`, `az`, `kubectl`, `launchctl` --
   only verbs whose `(service, verb)` tuple is in the read-only catalog pass;
   everything else denies with `bash.admin_default_deny`. AWS uses the
   strict-allowlist model (no prefix shortcut); see SECURITY.md for the
   decision tree. Override per-rule via `disable_rules`, or per-verb via
   `GUARD_ADMIN_ALLOW_VERBS=aws:ec2.run-instances,gcloud:functions.deploy`.
-- `git_c_validator` — `git -c core.hooksPath=...` and `core.attributesFile=...`
+- `git_c_validator` -- `git -c core.hooksPath=...` and `core.attributesFile=...`
   denied regardless of value; `git -C` read verbs that run a program or write
   a file (`log --output=`, `fetch --upload-pack` / `--exec` / `ext::`).
-- `commit_message_validator` — AI-attribution trailers in commit messages
+- `commit_message_validator` -- AI-attribution trailers in commit messages
   (`Co-Authored-By: Claude`, `Generated with Claude Code`); also denies
   opaque message sources (`-F <stream>`, `--file=-`, paths outside cwd).
 - `credential_check`: off by default in 2.0.0; see CHANGELOG.
-- `protected_files` — Edit/Write (and Bash writes) to guard's own hook code,
+- `protected_files` -- Edit/Write (and Bash writes) to guard's own hook code,
   meaning the install that's running (matched by real path, so a clone or
   worktree of guard's source stays editable),
   `.claude/guard/allowlist.json` and `.claude/subagent-scope.json`
   (extensible via `GUARD_PROTECTED_EXTRA` and
   `.claude/guard-protected.txt`). Reads never trip it.
-- `agent_output_guard` — denies tool calls whose input references a Claude
+- `agent_output_guard` -- denies tool calls whose input references a Claude
   Code subagent transcript (`/tmp/claude-<uid>/.../tasks/<id>.output` that
   links into `subagents/` or holds transcript JSONL), or a wildcard under
   `tasks/`. Background Bash command output in the same directory stays
   readable.
-- `subagent_scope` — file edits outside the declared `.claude/subagent-scope.json` allowlist.
+- `subagent_scope` -- file edits outside the declared `.claude/subagent-scope.json` allowlist.
 
 ## Deny, never ask, never allow
 
@@ -86,7 +86,7 @@ logged and never changes a decision. The rules are in
 
 `protected_files` ships with a built-in pattern list (the running guard's code and allowlist). Projects with their own kill-switch / doctrine paths can extend that list two ways without forking:
 
-1. **Env var** `GUARD_PROTECTED_EXTRA="bin,standards,dispatch"` — comma-separated. Whitespace trimmed; blank entries skipped.
+1. **Env var** `GUARD_PROTECTED_EXTRA="bin,standards,dispatch"` -- comma-separated. Whitespace trimmed; blank entries skipped.
 2. **Project file** `.claude/guard-protected.txt` (rooted at the working directory):
    ```
    # tracine-ops doctrine paths
@@ -156,14 +156,14 @@ pipx install tracine-guard
 ```
 
 Then:
-- `guard status` — log location and last record summary.
-- `guard healthcheck` — synthesise a known-deny payload and assert deny (exit 0 = healthy; suitable for CI gates and cron monitors).
-- `guard noisy --since 24h` — top rules by hit count in a time window.
-- `guard silent --since 30d` — rules that fired historically but not recently.
-- `guard trace <session_id>` — chronological dump for one session.
-- `guard test "<command>"` — in-process invocation of every bash-surface hook against one or more commands.
-- `guard diff` — effective merged config (stub).
-- `guard migrate-log` — one-shot rewrite of the JSONL log to schema v1 (idempotent; writes a sibling `.bak.<timestamp>` by default).
+- `guard status` -- log location and last record summary.
+- `guard healthcheck` -- synthesise a known-deny payload and assert deny (exit 0 = healthy; suitable for CI gates and cron monitors).
+- `guard noisy --since 24h` -- top rules by hit count in a time window.
+- `guard silent --since 30d` -- rules that fired historically but not recently.
+- `guard trace <session_id>` -- chronological dump for one session.
+- `guard test "<command>"` -- in-process invocation of every bash-surface hook against one or more commands.
+- `guard diff` -- effective merged config (stub).
+- `guard migrate-log` -- one-shot rewrite of the JSONL log to schema v1 (idempotent; writes a sibling `.bak.<timestamp>` by default).
 
 Without the CLI, the log is plain JSONL and works with anything that reads stdin: `tail -f ~/.claude/guard-decisions.jsonl | jq`.
 
