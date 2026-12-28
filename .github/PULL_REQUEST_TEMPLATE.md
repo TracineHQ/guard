@@ -12,4 +12,4 @@
 
 ## Breaking changes
 
-<!-- Y / N — if Y, describe -->
+<!-- Y / N -- if Y, describe -->

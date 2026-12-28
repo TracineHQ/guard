@@ -296,9 +296,9 @@ write-target shapes are scope-checked too: each target from
 closing the bypass where a scoped subagent shells out to
 `echo > out-of-scope/file`. Pattern semantics:
 
-- Trailing slash (`pkg/tests/`) — recursive directory match.
-- Glob chars (`*`, `?`, `[`) — `fnmatch` against the relative path.
-- Plain path — exact suffix match anchored on a `/` boundary.
+- Trailing slash (`pkg/tests/`) -- recursive directory match.
+- Glob chars (`*`, `?`, `[`) -- `fnmatch` against the relative path.
+- Plain path -- exact suffix match anchored on a `/` boundary.
 
 A missing or malformed scope file results in silent passthrough so a
 broken hook config never blocks legitimate work.

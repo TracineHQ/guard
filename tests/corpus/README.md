@@ -8,7 +8,7 @@ these same files through `guard._corpus`:
   `decide()` over each row in one process, and exits non-zero on any mismatch.
   Agents (and humans) run this instead of spraying ad-hoc `guard test '<cmd>'`
   strings, which are lost the moment the shell call returns.
-- **`tests/integration/test_corpus_fp_rate.py`** — the CI fence. It parametrizes
+- **`tests/integration/test_corpus_fp_rate.py`** -- the CI fence. It parametrizes
   over the same rows and enforces a 0% false-positive / false-negative ratchet.
 
 The harness is wired into both gates so a bad fixture cannot merge:
@@ -47,7 +47,7 @@ Blank lines and `#` comment lines are ignored.
 
 ## Files
 
-Threat-category file names are **organization only** — the runner always
+Threat-category file names are **organization only** -- the runner always
 evaluates every file. Rows are self-describing via `expected`/`mode`.
 
 | File | Covers |

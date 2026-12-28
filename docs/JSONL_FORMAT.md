@@ -1,4 +1,4 @@
-# guard JSONL decision log — format spec
+# guard JSONL decision log -- format spec
 
 **Status:** stable contract. Breaking changes require a `v` bump.
 **Audience:** any consumer that tails or imports the decision log
@@ -15,7 +15,7 @@ that points back here; older links should update to point at this file.
 - User-scope, persistent across sessions. The writer expands `~` at runtime.
 - Override via `GUARD_DECISIONS_PATH`. The plugin's integration tests redirect
   this to a `tmp_path`; production consumers should respect it too.
-- The writer **never** derives the path from `${CLAUDE_PLUGIN_ROOT}` — the
+- The writer **never** derives the path from `${CLAUDE_PLUGIN_ROOT}` -- the
   plugin cache is wipeable, and decision history must survive plugin reinstalls.
 
 ### 1.1 Pointer protocol (redirect)
@@ -43,7 +43,7 @@ section is the contract. Consumers can opt-in by reading the env var directly
 
 - Newline-delimited JSON (NDJSON / JSONL): one record per line, UTF-8 encoded,
   terminated by a single `\n`.
-- Records are single-line — no pretty-printing, no embedded newlines. Aligns
+- Records are single-line -- no pretty-printing, no embedded newlines. Aligns
   with the OpenTelemetry file-exporter convention.
 - Each record is bounded to **4096 bytes** (the Linux `O_APPEND` atomicity
   envelope, `PIPE_BUF`). Writers MUST truncate to fit; see §5.
@@ -72,11 +72,11 @@ section is the contract. Consumers can opt-in by reading the env var directly
 
 `mode` records the effective enforcement posture **at decision time**:
 
-- `"enforce"` — guard's decision is the authoritative outcome for the user.
-- `"shadow"` — guard computed a decision but did not enforce it (decision is
+- `"enforce"` -- guard's decision is the authoritative outcome for the user.
+- `"shadow"` -- guard computed a decision but did not enforce it (decision is
   observational only; useful for testing new rules without breaking flows).
   Trust-root denies from `protected_files` still block.
-- `"off"` — hooks are silent and write nothing, except `protected_files`
+- `"off"` -- hooks are silent and write nothing, except `protected_files`
   denies on guard's trust root (its running code, allowlist and subagent scope),
   which still block and log with `mode: "off"`.
 
@@ -217,7 +217,7 @@ Logs written before guard stopped returning allow may hold `allow` records,
 - Truncation is suffix-marked with the literal string `…[truncated]` so
   consumers can detect it.
 - On any `OSError` (full disk, missing parent dir, EACCES) the writer fails
-  silently — guard's "guardrails not walls" contract: a logging failure must
+  silently -- guard's "guardrails not walls" contract: a logging failure must
   never block legitimate work.
 
 ## 6. Rotation policy
@@ -236,13 +236,13 @@ Logs written before guard stopped returning allow may hold `allow` records,
 
 ## 8. Reference implementation
 
-- Writer: `src/guard/_utils.py` — `log_decision()` and `append_jsonl()`.
-- Built-in reader: `src/guard/cli.py` — the `guard` CLI (`guard status`,
+- Writer: `src/guard/_utils.py` -- `log_decision()` and `append_jsonl()`.
+- Built-in reader: `src/guard/cli.py` -- the `guard` CLI (`guard status`,
   `guard healthcheck`, `guard noisy`, `guard silent`, `guard trace`,
   `guard test`, `guard diff`, `guard allowlist *`, `guard migrate-log`).
 - Path constant: `GUARD_DECISIONS_PATH` in `src/guard/_utils.py`.
 
 ## 9. See also
 
-- `docs/output-format.md` — the v1.0 spec (superseded by this document).
-- `README.md` — top-level guard documentation.
+- `docs/output-format.md` -- the v1.0 spec (superseded by this document).
+- `README.md` -- top-level guard documentation.

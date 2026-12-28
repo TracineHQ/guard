@@ -4,7 +4,7 @@ Thanks for your interest in guard. A few guidelines keep the project focused.
 
 ## Open an issue first
 
-For non-trivial changes — new hooks, registry additions, behavior changes —
+For non-trivial changes -- new hooks, registry additions, behavior changes --
 open an issue at <https://github.com/TracineHQ/guard/issues> before sending a
 PR. Small fixes (typos, tightening a regex, doc edits) can go straight to a
 PR.
@@ -60,16 +60,16 @@ CI runs the same checks as a backstop.
 uv run pre-commit install
 ```
 
-Installs local hooks so lint/format runs at commit time. Optional — CI is
+Installs local hooks so lint/format runs at commit time. Optional -- CI is
 authoritative.
 
 ## Test tiers
 
-- **T1 — unit.** Pure Python, no I/O, no subprocess. Most validator logic
+- **T1 -- unit.** Pure Python, no I/O, no subprocess. Most validator logic
   lives here. Fast (sub-second).
-- **T2 — integration.** Hook scripts invoked as subprocesses with crafted
+- **T2 -- integration.** Hook scripts invoked as subprocesses with crafted
   stdin. Verifies the JSON envelope contract and the JSONL decision log.
-- **T3 — E2E plugin install.** A smoke test that installs the plugin into a
+- **T3 -- E2E plugin install.** A smoke test that installs the plugin into a
   scratch Claude Code config and asserts the hooks fire. See
   `tests/integration/test_plugin_e2e.py` and `just test-e2e`.
 
@@ -89,7 +89,7 @@ Add docs/anti-patterns
 
 ## Code style
 
-- ruff + mypy strict — zero warnings.
+- ruff + mypy strict -- zero warnings.
 - Type annotations on every public function (this is part of the contract).
 - Stdlib only at runtime; third-party imports are dev-only.
 - Don't refactor surrounding code. Keep diffs minimal.
@@ -103,5 +103,5 @@ Every new `.py` file under `src/` carries:
 # Copyright 2026 TracineHQ contributors
 ```
 
-Existing files already carry these — match the pattern when adding new
+Existing files already carry these -- match the pattern when adding new
 modules.
