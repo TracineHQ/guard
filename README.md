@@ -36,7 +36,7 @@ Inside Claude Code:
 /plugin install guard@tracine
 ```
 
-This installs guard from the unified [TracineHQ plugin catalog](https://github.com/TracineHQ/plugins). The same marketplace also hosts [convo](https://github.com/TracineHQ/convo); once the marketplace is registered you can install either with one command.
+This installs guard from the unified [TracineHQ plugin catalog](https://github.com/TracineHQ/plugins). The same marketplace also hosts [convo](https://github.com/TracineHQ/convo) and [eval-kit](https://github.com/TracineHQ/eval-kit); once the marketplace is registered you can install any of them with one command.
 
 Standalone alternative (skip the catalog and install guard directly from this repo):
 
@@ -48,7 +48,7 @@ Standalone alternative (skip the catalog and install guard directly from this re
 `TracineHQ/guard` is the GitHub `owner/repo` shorthand for the marketplace source. `guard@tracinehq` is the `<plugin>@<marketplace>` reference Claude Code uses to install. To pin a specific tag:
 
 ```
-/plugin marketplace add TracineHQ/guard#v1.3.0
+/plugin marketplace add TracineHQ/guard#v2.0.0
 ```
 
 ### Requirements
